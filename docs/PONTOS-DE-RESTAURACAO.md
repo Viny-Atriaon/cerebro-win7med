@@ -233,3 +233,33 @@
 - **Motivo:** pedido do Viny em 19/11: "o email super admin é o" dele
 - **Estado verificado neste ponto:** `npm test` = Motor 1 ok + robô 3 60 ok + API 113 ok; `audit.sh` = 24 ✅ · 0 ❌ · 4 ⚠️; no ar: API igual à local (SHA-256), super admin ativo e marcado para trocar a senha, genérico desativado, hash confere com o HTML (sem entrar no sistema)
 
+## PR-027 · 24/11/2026 · Modelo elegante por segmento nas páginas do robô 3 (ADR-010)
+- **Commit:** `9c79fbd` · **Tipo:** adicionado
+- **Funcionalidades tocadas:**
+  - `motor2-execucao/motor/lp-elegante.js` (novo);
+  - `motor2-execucao/elegante/tema.html` e `segmentos.json` (novos);
+  - `motor2-execucao/scripts/preparar_elegante.py` (novo);
+  - `motor2-execucao/scripts/robo3.mjs` (`paginasElegantes`, `--padrao`);
+  - testes do robô 3;
+  - agente do robô 3 (seção 5b);
+  - skill robo3;
+  - AGENTS, ESTADO, ADR-010 e CONSELHO-04.
+- **Adicionado:**
+  - página real no modelo elegante;
+  - 6 perfis de segmento, cada um com composição principal única, fonte, tom e motion graphic;
+  - etapa criativa da IA (identidade, fotos de banco livre com fonte, logos de marcas com prova);
+  - conferência da ordem das seções.
+- **Modificado:** `entregas` monta com o modelo elegante por padrão.
+- **Removido:** nada. O modelo antigo continua em `--padrao`, e a LP modelo da reunião não muda.
+- **Motivo:** pedidos do Viny em 24/11:
+  - modelo mais elegante, com motion design;
+  - layout por segmento e identidade, "para todos os outros segmentos";
+  - depoimentos logo depois do banner;
+  - seção fora do padrão só com pedido;
+  - "subir e substituir no robô 3".
+- **Estado verificado neste ponto:**
+  - `npm test`: robô 3 com 73 checagens ok;
+  - cliente real automotivo e 5 clientes fictícios (um por segmento) com layouts diferentes;
+  - 375 px sem rolagem lateral;
+  - reduced-motion sem animação e sem nada escondido.
+

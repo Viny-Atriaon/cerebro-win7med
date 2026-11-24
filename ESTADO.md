@@ -11,7 +11,7 @@
   - **Etapa criativa da IA** (seção 5b do agente): `identidade.json`, fotos de banco livre em `imagens-banco/creditos.json` e logos de marcas com prova em `logos-marcas/marcas.json`. `preparar_elegante.py` prepara as mídias e deixa de fora o que não tem fonte ou prova.
   - **Regras do Viny, conferidas por máquina:** depoimentos logo depois do banner; ordem banner, depoimentos, logos, localização; seção fora do padrão só com `extras` no plano; segmento sem perfil para o motor; ler todos os documentos do cliente.
   - **Testado num cliente real do segmento automotivo** (pasta e estado do cliente fora do git) e com 5 clientes fictícios, um por segmento: layouts diferentes, sem rolagem lateral em 375 px, LCP abaixo de 0,9 s com a CPU 4x mais lenta.
-  - Conselho: `docs/CONSELHO-04.md`. Commit: PR-027.
+  - Conselho: `docs/CONSELHO-04.md`. Commit `9c79fbd`, PR-027.
 - **Super admin (19/11, pedido do Viny):**
   - O super admin é o e-mail do Viny (fica só no servidor, nunca no git), criado com `acessos_start.py <email> --super --nome ... --desativar <genérico>`.
   - Nenhum outro administrador desativa nem redefine a senha dele, e ninguém cria conta ou convite por cima desse e-mail.
