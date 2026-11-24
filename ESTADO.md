@@ -1,9 +1,17 @@
 # ESTADO — Cérebro Win7 Med
-> Atualizado em: 18/11/2026 · Fase atual: start.win7.ai com projetos salvos (ADR-008) e repositório público (ADR-009)
+> Atualizado em: 24/11/2026 · Fase atual: páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
 > Teste de validade: uma sessão nova retoma o trabalho lendo SÓ AGENTS.md + este arquivo.
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **Modelo elegante por segmento no robô 3 (24/11, ADR-010, pedido do Viny):** as páginas reais agora saem do modelo elegante, com layout próprio por segmento e o visual da identidade do cliente. O antigo continua em `entregas --padrao`.
+  - **Motor e modelo:** `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/elegante/tema.html` e os perfis em `motor2-execucao/elegante/segmentos.json`. Os perfis completos são automotivo, saude-imagem, laboratorio, odontologia, estetica e clinica-medica. Gastronomia ainda é rascunho.
+  - **O que cada perfil define:** composição principal única (banner, depoimentos, logos, localização), fonte, tom e motion graphic.
+  - **Rodízio:** o cliente seguinte do mesmo segmento recebe uma alternativa. A escolha fica gravada em `composicao.json` na pasta do cliente, e o rodízio em `clientes/_lp-elegante/ultimas.json`.
+  - **Etapa criativa da IA** (seção 5b do agente): `identidade.json`, fotos de banco livre em `imagens-banco/creditos.json` e logos de marcas com prova em `logos-marcas/marcas.json`. `preparar_elegante.py` prepara as mídias e deixa de fora o que não tem fonte ou prova.
+  - **Regras do Viny, conferidas por máquina:** depoimentos logo depois do banner; ordem banner, depoimentos, logos, localização; seção fora do padrão só com `extras` no plano; segmento sem perfil para o motor; ler todos os documentos do cliente.
+  - **Testado num cliente real do segmento automotivo** (pasta e estado do cliente fora do git) e com 5 clientes fictícios, um por segmento: layouts diferentes, sem rolagem lateral em 375 px, LCP abaixo de 0,9 s com a CPU 4x mais lenta.
+  - Conselho: `docs/CONSELHO-04.md`. Commit: PR-027.
 - **Super admin (19/11, pedido do Viny):**
   - O super admin é o e-mail do Viny (fica só no servidor, nunca no git), criado com `acessos_start.py <email> --super --nome ... --desativar <genérico>`.
   - Nenhum outro administrador desativa nem redefine a senha dele, e ninguém cria conta ou convite por cima desse e-mail.
@@ -57,15 +65,17 @@
 
 ## O que existe
 - **Motor 1** (ADR-003 a 006): `agente/AGENTE-DIAGNOSTICO-WIN7MED.md`, `motor1-diagnostico/motor/` (diagnóstico), `lp-modelo/` (LP modelo com as cores da logo e 3 bases de banner), `onboarding/` (roteiro, respostas, Mapa e apresentação ao vivo), `gerador/` (o Gerador), `scripts/` (comando do chat `cliente.mjs`, publicação e QA), `exemplos/` (fictícios).
-- **Robô 3** (ADR-007): `agente/AGENTE-EXECUCAO-WIN7MED.md`, `motor2-execucao/motor/motor-execucao.js`, `motor2-execucao/scripts/robo3.mjs` (ler, ficha, entregas, publicar), exemplo fictício `motor2-execucao/exemplos/clinica-vertice/`, página de ativação `motor2-execucao/ativacao/robo3.html`.
+- **Robô 3** (ADR-007 e ADR-010): `agente/AGENTE-EXECUCAO-WIN7MED.md`, `motor2-execucao/motor/motor-execucao.js`, `motor2-execucao/motor/lp-elegante.js` e `motor2-execucao/elegante/` (modelo elegante por segmento), `motor2-execucao/scripts/robo3.mjs` (ler, ficha, entregas, publicar), exemplo fictício `motor2-execucao/exemplos/clinica-vertice/`, página de ativação `motor2-execucao/ativacao/robo3.html`.
 - **start.win7.ai** (ADR-008): `start/index.html` (tela única: entrada, Início, Análise, Execução, Projetos, Equipe, batimento), `start/api/` (PHP), `start/roteador-dev.php` e `start/php-dev.ini` (PHP local), `start/testes/` (regressão de abuso, instância descartável e QA no navegador), `scripts/publicar_start.py`.
 - **Servidor e DNS:** `servidor/cpanel.py`, `servidor/cloudflare.py` (token em `.segredos/credenciais.env`, fora do git; INSTALAR.md).
 
 ## Decisões desta sessão (já gravadas em ADR)
+- 24/11: páginas reais do robô 3 no modelo elegante, com layout próprio por segmento e o visual da identidade do cliente (ADR-010).
 - 18/11: projetos salvos no start, com conta por convite e papéis (ADR-008). Revoga a regra "respostas da reunião não saem do aparelho" só no start.
 - 18/11: repositório público com história saneada e histórico privado (ADR-009).
 
 ## Próximos 3 passos (concretos, executáveis)
+0. Modelo elegante: o Viny decide se a LP modelo da reunião (Motor 1) também migra. Também falta completar o perfil de gastronomia quando aparecer cliente desse segmento.
 1. O Viny abre `.segredos/ACESSOS-START.html`, entra, cria a senha e adiciona a equipe pela aba Equipe. Se quiser, cancela em Equipe o convite antigo, o sem e-mail.
 2. O Viny guarda a chave da cópia do dia (`.segredos/start-copia.env`) no gerenciador de senhas.
 3. Ensaio de restauração uma vez por mês, com a cópia mais recente de `Documentos\Backups Win7\cerebro`.

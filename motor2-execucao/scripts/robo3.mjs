@@ -3,6 +3,7 @@
 //   ler        inventário da pasta, texto da transcrição e o rascunho da ficha (ficha-rascunho.json)
 //   ficha      valida ficha.json (citações conferidas na transcrição) e gera a ficha em PDF e o checklist do WhatsApp   · ponto de controle 1
 //   entregas   valida plano.json e gera: landing page formatada, roteiros, Google Ads (PDF + CSV do Editor), páginas e cobertura
+//              páginas no modelo elegante por segmento (ADR-010); --padrao volta ao modelo antigo (lp-modelo/modelo.html)
 //   publicar   --previa (modelo.win7.ai/previa/<token>/) · ponto de controle 2   |   --dominio <dominio.com.br>
 // A IA escreve ficha.json e plano.json na pasta do cliente (agente/AGENTE-EXECUCAO-WIN7MED.md); o robô valida e monta.
 import fs from 'node:fs';
@@ -23,10 +24,11 @@ const gravar = (p, t) => { fs.mkdirSync(path.dirname(p), { recursive: true }); f
 export async function carregar() {
   for (const f of ['motor/motor-diagnostico.js', 'onboarding/onboarding.js', 'lp-modelo/lp-modelo.js']) await import(pathToFileURL(path.join(M1, f)).href);
   await import(pathToFileURL(path.join(M2, 'motor', 'motor-execucao.js')).href);
-  return { M: globalThis.MotorDiagnostico, O: globalThis.OnboardingW7, L: globalThis.LpModeloW7, X: globalThis.ExecucaoW7 };
+  await import(pathToFileURL(path.join(M2, 'motor', 'lp-elegante.js')).href);
+  return { M: globalThis.MotorDiagnostico, O: globalThis.OnboardingW7, L: globalThis.LpModeloW7, X: globalThis.ExecucaoW7, E: globalThis.LpEleganteW7 };
 }
 
-const IGNORAR = /^(ficha|ficha-rascunho|plano|integracoes|previa)\.json$/i;
+const IGNORAR = /^(ficha|ficha-rascunho|plano|integracoes|previa|identidade|composicao)\.json$/i;
 const DOCUMENTO = /\.(pdf|docx|txt|md|html?)$/i;
 
 /** Texto de PDF, DOCX, HTML, TXT ou MD (ler_transcricao.py; HTML e texto puro direto aqui). */
@@ -157,8 +159,53 @@ async function etapaFicha(inv, X) {
   console.log('PONTO DE CONTROLE 1: confira a ficha antes de seguir para as entregas.');
 }
 
+/** Escolhe segmento e composição, prepara as mídias da IA e monta as páginas no modelo elegante (ADR-010). */
+export function paginasElegantes(inv, f, plano, X, L, E, midia, ig, assets, wa) {
+  const perfis = lerJson(path.join(M2, 'elegante', 'segmentos.json')).perfis;
+  const seg = E.escolherSegmento(f, plano, perfis);
+  if (seg.erro) return { erros: [seg.erro], htmlPorSlug: {}, avisos: [] };
+  const arqComp = path.join(inv.pasta, 'composicao.json');
+  const guardada = fs.existsSync(arqComp) ? lerJson(arqComp) : null;
+  const arqUlt = path.join(RAIZ, 'clientes', '_lp-elegante', 'ultimas.json');
+  const ultimas = fs.existsSync(arqUlt) ? lerJson(arqUlt) : {};
+  const comp = E.escolherComposicao(seg.chave, seg.perfil, f.cliente.nome, guardada, ultimas[seg.chave], plano.composicao);
+  const r = spawnSync('python', ['-X', 'utf8', path.join(M2, 'scripts', 'preparar_elegante.py'), inv.pasta, assets], { encoding: 'utf8' });
+  if (r.status !== 0) return { erros: ['Mídias do modelo elegante não preparadas: ' + r.stderr], htmlPorSlug: {}, avisos: [] };
+  const el = JSON.parse(r.stdout);
+  const tema = ler(path.join(M2, 'elegante', 'tema.html'));
+  const htmlPorSlug = {}, avisos = new Set(el.avisos), erros = [], decisoes = new Set();
+  decisoes.add('segmento: ' + seg.perfil.nome + (seg.achados.length ? ' (' + seg.achados.slice(0, 6).join(', ') + ')' : ''));
+  decisoes.add('composição ' + comp.origem + ': banner ' + comp.hero + ', depoimentos ' + comp.depoimentos + ', logos ' + comp.logos + ', localização ' + comp.local);
+  decisoes.add('identidade: ' + (el.identidade ? 'lida da pasta (identidade.json' + (el.identidade.acabamento ? ', acabamento ' + el.identidade.acabamento : '') + ')' : 'só as cores da logo (sem identidade.json)'));
+  decisoes.add('fotos do banco: ' + (Object.keys(el.imagens).join(', ') || 'nenhuma (só o motion graphic)'));
+  if (el.marcas) decisoes.add('logos de marcas: ' + el.marcas.itens.map((m) => m.nome).join(', ') + (el.marcas.fora.length ? ' · fora: ' + el.marcas.fora.map((x) => x.nome).join(', ') : ''));
+  plano.paginas.forEach((p) => {
+    const d = X.dadosPagina(f, plano, p, midia, ig);
+    const res = E.montar(d, { modelo: tema, wa, base: d.real.raiz + 'assets/', perfil: seg.perfil, segmento: seg.chave, composicao: comp, identidade: el.identidade, imagens: el.imagens,
+      marcas: el.marcas, logo_escura: el.logo_escura, pagina: p, ficha: f, validarReal: L.validarReal });
+    res.avisos.forEach((a) => avisos.add(a));
+    res.decisoes.forEach((x) => decisoes.add(x));
+    if (!res.html) { res.erros.forEach((e) => erros.push(p.servico + ': ' + e)); return; }
+    L.conferirReal(res.html, { saude: f.cliente.setor !== 'geral' }).erros.concat(E.conferir(res.html, { extras: (p.extras || []).length > 0 }).erros).forEach((e) => erros.push(p.servico + ': ' + e));
+    htmlPorSlug[p.slug || ''] = res.html;
+    gravar(path.join(inv.saida, 'site', p.slug ? p.slug : '', 'index.html'), res.html);
+  });
+  // fotos e logos preparados e não usados não sobem
+  const usados = Object.values(htmlPorSlug).join('\n');
+  for (const n of fs.readdirSync(assets)) if (/^(foto|marca)-/.test(n) && !usados.includes('assets/' + n)) fs.rmSync(path.join(assets, n));
+  if (!erros.length) {
+    if (!guardada || guardada.segmento !== comp.segmento) gravar(arqComp, JSON.stringify({ segmento: comp.segmento, hero: comp.hero, depoimentos: comp.depoimentos, logos: comp.logos, local: comp.local, escolhida_em: new Date().toISOString() }, null, 2) + '\n');
+    // o exemplo fictício do repositório não entra no rodízio dos clientes reais
+    if (!path.resolve(inv.pasta).startsWith(path.join(M2, 'exemplos'))) {
+      ultimas[comp.segmento] = { hero: comp.hero, depoimentos: comp.depoimentos, logos: comp.logos, local: comp.local };
+      gravar(arqUlt, JSON.stringify(ultimas, null, 2) + '\n');
+    }
+  }
+  return { htmlPorSlug, avisos: [...avisos], erros, decisoes: [...decisoes], segmento: seg.chave, composicao: comp };
+}
+
 /** Monta as páginas reais (uma por serviço), a política e os arquivos do servidor em entregas-win7/site/. */
-export function montarSite(inv, f, plano, X, L) {
+export function montarSite(inv, f, plano, X, L, E, opcoes = {}) {
   const site = path.join(inv.saida, 'site'), assets = path.join(site, 'assets');
   fs.rmSync(site, { recursive: true, force: true });
   fs.mkdirSync(assets, { recursive: true });
@@ -169,9 +216,13 @@ export function montarSite(inv, f, plano, X, L) {
   fs.copyFileSync(path.join(M1, 'lp-modelo', 'base', 'win7-etiqueta.webp'), path.join(assets, 'win7-etiqueta.webp'));
   const ig = fs.existsSync(inv.integracoes) ? lerJson(inv.integracoes) : {};
   if (ig.data_cliente && ig.data_form) fs.copyFileSync(path.join(RAIZ, 'servidor', 'win7-form.js'), path.join(assets, 'win7-form.js'));
-  const modelo = ler(path.join(M1, 'lp-modelo', 'modelo.html'));
   const wa = ler(path.join(M1, 'lp-modelo', 'icone-whatsapp.txt')).trim();
-  const htmlPorSlug = {}, avisos = new Set(), erros = [];
+  let htmlPorSlug = {}, avisos = new Set(), erros = [], decisoes = [];
+  if (!opcoes.padrao && E) {
+    const el = paginasElegantes(inv, f, plano, X, L, E, midia, ig, assets, wa);
+    htmlPorSlug = el.htmlPorSlug; el.avisos.forEach((a) => avisos.add(a)); erros = el.erros; decisoes = el.decisoes || [];
+  } else {
+  const modelo = ler(path.join(M1, 'lp-modelo', 'modelo.html'));
   plano.paginas.forEach((p) => {
     const d = X.dadosPagina(f, plano, p, midia, ig);
     const res = L.montar(d.v, { modelo, wa, modo: 'real', base: d.real.raiz + 'assets/', real: d.real });
@@ -182,6 +233,7 @@ export function montarSite(inv, f, plano, X, L) {
     htmlPorSlug[p.slug || ''] = res.html;
     gravar(path.join(site, p.slug ? p.slug : '', 'index.html'), res.html);
   });
+  }
   gravar(path.join(site, 'politica-de-privacidade', 'index.html'), X.politicaHtml(f, { logo: midia.logo, integracoes: ig, raiz: '../' }));
   gravar(path.join(site, 'robots.txt'), 'User-agent: *\nAllow: /\n');
   gravar(path.join(site, '.htaccess'), [
@@ -192,10 +244,10 @@ export function montarSite(inv, f, plano, X, L) {
     '  <FilesMatch "\\.(webp|svg|png|jpg|mp4)$">', '    Header set Cache-Control "public, max-age=2592000"', '  </FilesMatch>', '</IfModule>',
     '<IfModule mod_deflate.c>', '  AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml', '</IfModule>', ''
   ].join('\n'));
-  return { site, htmlPorSlug, avisos: [...avisos], erros, midia, integracoes: ig };
+  return { site, htmlPorSlug, avisos: [...avisos], erros, midia, integracoes: ig, decisoes };
 }
 
-async function etapaEntregas(inv, X, L, O) {
+async function etapaEntregas(inv, X, L, O, E, args = []) {
   for (const [p, n] of [[inv.ficha, 'ficha.json'], [inv.plano, 'plano.json']]) if (!fs.existsSync(p)) { console.log('❌ Falta ' + n + ' na pasta do cliente.'); process.exit(1); }
   const f = lerJson(inv.ficha), plano = lerJson(inv.plano);
   const vf = X.validarFicha(f, inv.transcricaoItem ? inv.transcricaoItem.texto : '');
@@ -204,7 +256,8 @@ async function etapaEntregas(inv, X, L, O) {
   relatar(vp, 'plano');
   const op = opcoesDoc(f.cliente.setor);
   // páginas reais (a cobertura das palavras-chave é medida nelas)
-  const s = montarSite(inv, f, plano, X, L);
+  const s = montarSite(inv, f, plano, X, L, E, { padrao: args.includes('--padrao') });
+  s.decisoes.forEach((x) => console.log('🧠 ' + x));
   s.avisos.forEach((a) => console.log('⚠️  página: ' + a));
   if (s.erros.length) { s.erros.forEach((e) => console.log('❌ página: ' + e)); process.exit(1); }
   const cob = X.cobertura(plano, s.htmlPorSlug);
@@ -279,11 +332,11 @@ async function principal() {
   let [pasta, etapa] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   if (pasta && !fs.existsSync(pasta)) { const achada = acharPastaDoCliente(pasta); if (achada) { console.log('📁 pasta do cliente encontrada: ' + path.relative(RAIZ, achada)); pasta = achada; } }
   if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar [--previa | --dominio x]'); process.exit(2); }
-  const { L, O, X } = await carregar();
+  const { L, O, X, E } = await carregar();
   const inv = inventario(path.resolve(pasta), X, O);
   if (etapa === 'ler') return etapaLer(inv, X, O, L);
   if (etapa === 'ficha') return etapaFicha(inv, X);
-  if (etapa === 'entregas' || etapa === 'pagina') return etapaEntregas(inv, X, L, O);
+  if (etapa === 'entregas' || etapa === 'pagina') return etapaEntregas(inv, X, L, O, E, process.argv.slice(2));
   if (etapa === 'publicar') return etapaPublicar(inv, L, process.argv.slice(2));
   console.log('Etapa desconhecida: ' + etapa); process.exit(2);
 }

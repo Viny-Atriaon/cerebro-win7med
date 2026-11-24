@@ -7,7 +7,7 @@ import { carregar } from './robo3.mjs';
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = path.resolve(M2, '..');
 const EX = path.join(M2, 'exemplos', 'clinica-vertice');
-const { L, O, X } = await carregar();
+const { L, O, X, E } = await carregar();
 const ler = (p) => fs.readFileSync(p, 'utf8');
 const json = (n) => JSON.parse(ler(path.join(EX, n)));
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -145,6 +145,41 @@ check(/id="copiar">Copiar comando inicial</.test(pagR3) && pagR3.includes('A par
   const so = X.rascunhoFicha(diag, null);
   check(so.paginas.length === 1 && so.paginas[0].servico === 'Ressonância magnética' && so.cliente.cidade === 'Rio Verde', 'sem o mapeamento estruturado, o rascunho sai do diagnóstico (a IA completa pelo texto)');
 }
+
+// ---------------------------------------------------------------- modelo elegante por segmento (ADR-010)
+const segs = JSON.parse(ler(path.join(M2, 'elegante', 'segmentos.json'))).perfis;
+const tema = ler(path.join(M2, 'elegante', 'tema.html'));
+const completos = Object.keys(segs).filter((k) => !segs[k].rascunho);
+const principais = completos.map((k) => segs[k].composicao.hero[0] + '/' + segs[k].composicao.depoimentos[0]);
+check(completos.length >= 6 && new Set(principais).size === completos.length && new Set(completos.map((k) => segs[k].motivo)).size === completos.length && completos.every((k) => segs[k].fontes && segs[k].rotulos && E.MOTIVOS.includes(segs[k].motivo)), 'cada segmento tem composição principal (banner e depoimentos), motion graphic e fontes próprios: nenhum repete o outro');
+check(E.escolherSegmento(ficha, plano, segs).chave === 'saude-imagem', 'exemplo de ressonância reconhecido como saúde: exames de imagem');
+const segRasc = E.escolherSegmento(ficha, Object.assign(clone(plano), { segmento: 'gastronomia' }), segs);
+check(!!segRasc.erro && /rascunho/.test(segRasc.erro), 'segmento em rascunho para o motor: a IA completa o perfil antes de montar');
+const c1 = E.escolherComposicao('saude-imagem', segs['saude-imagem'], 'Cliente A', null, null, null);
+const c2 = E.escolherComposicao('saude-imagem', segs['saude-imagem'], 'Cliente B', null, c1, null);
+const c3 = E.escolherComposicao('saude-imagem', segs['saude-imagem'], 'Cliente A', { segmento: 'saude-imagem', hero: 'editorial', depoimentos: 'escada', logos: 'cartoes', local: 'mapa' }, c1, null);
+check(E.assinatura(c1) === 'dividido/palco/faixa/mapa' && E.assinatura(c2) !== E.assinatura(c1) && c3.hero === 'editorial' && /guardada/.test(c3.origem), 'composição: a principal do segmento, uma alternativa para o cliente seguinte e a guardada continua estável');
+function elegante(i, extra = {}) {
+  const f = extra.ficha || ficha, d = X.dadosPagina(f, plano, plano.paginas[i], { logo: 'logo.png' }, extra.ig || {});
+  return E.montar(d, Object.assign({ modelo: tema, wa: waIco, base: d.real.raiz + 'assets/', perfil: segs['saude-imagem'], segmento: 'saude-imagem', composicao: c1, identidade: null, imagens: {}, marcas: null, pagina: plano.paginas[i], ficha: f, validarReal: L.validarReal }, extra.ctx || {}));
+}
+const e0 = elegante(0), e1 = elegante(1);
+const confE0 = e0.html ? L.conferirReal(e0.html, { publicar: true }).erros.concat(E.conferir(e0.html).erros) : e0.erros;
+check(e0.html && confE0.length === 0 && e1.html && L.conferirReal(e1.html, { publicar: true }).erros.length === 0, `modelo elegante passa na conferência da página real e na ordem das seções ${confE0.join(' | ')}`);
+const semEst = e0.html.replace(/<style[\s\S]*?<\/style>/, '').replace(/<script[\s\S]*?<\/script>/g, '');
+check(/<p class="rt">RT: Dra\. Helena Prado/.test(e0.html) && /href="politica-de-privacidade\/"/.test(e0.html) && /href="\.\.\/politica-de-privacidade\/"/.test(e1.html) && /data-pre-integracao data-whatsapp="5564999990000"/.test(e0.html) && /Plano Vale Saúde/.test(semEst) && /Ver lista completa \(4\)/.test(semEst) && /<p class="selo"><b>12<\/b>/.test(e0.html) && /Atendemos também quem vem de Santa Helena de Goiás/.test(semEst), 'modelo elegante com os dados reais: RT, política, pré-integração, convênios com a lista, selo e cidades atendidas');
+check(/data-hero="dividido" data-dep="palco" data-logos="faixa" data-local="mapa" data-motivo="mapa"/.test(e0.html) && /<section class="hero"[\s\S]*?<\/section>\s*<section class="depoimentos"/.test(semEst), 'composição do segmento na página e depoimentos logo depois do banner');
+const eIg = elegante(0, { ig: { data_cliente: 'ABC123', data_form: '999X1', data_token: 'win7_site_teste', gtm: 'GTM-TESTE01' } });
+check(/data-win7-form data-cliente="ABC123" data-form="999X1"/.test(eIg.html) && /src="assets\/win7-form\.js" data-token="win7_site_teste" defer/.test(eIg.html) && /googletagmanager\.com\/gtm\.js/.test(eIg.html) && /ns\.html\?id=GTM-TESTE01/.test(eIg.html), 'modelo elegante com integrações: formulário Win7, token do Portal e GTM');
+const semPedido = elegante(0, { ctx: { imagens: { 'servico:retoque': { arquivo: 'x.webp', descricao: 'x' } }, perfil: segs.automotivo, segmento: 'automotivo', composicao: E.escolherComposicao('automotivo', segs.automotivo, 'X', null, null, null) } });
+check(semPedido.html && !/class="servicos"/.test(semPedido.html) && E.conferir(semPedido.html).erros.length === 0, 'seção fora do padrão não entra sem pedido do Viny');
+check(E.conferir(e0.html.replace('<section class="depoimentos"', '<section class="xdep"').replace('<section class="marcas"', '<section class="depoimentos"')).erros.length > 0, 'conferência reprova depoimentos fora do lugar');
+const montados = completos.map((k) => { const comp = E.escolherComposicao(k, segs[k], 'Teste ' + k, null, null, null); const r = elegante(0, { ctx: { perfil: segs[k], segmento: k, composicao: comp } }); return { k, ok: !!r.html && E.conferir(r.html).erros.length === 0 && L.conferirReal(r.html, {}).erros.length === 0, sig: E.assinatura(r.composicao || comp) + '·' + segs[k].motivo }; });
+check(montados.every((m) => m.ok) && new Set(montados.map((m) => m.sig)).size === montados.length, `todos os segmentos montam com layout próprio ${montados.filter((m) => !m.ok).map((m) => m.k).join(', ')}`);
+const pAuto = E.paleta({ cores: { marca: '#d80808', marca_escura: '#111111', destaque: '#e80808', apoio: '#bdbdbd' } }, { fundo: '#000000', cores: { destaque_vivo: '#ff3b2f' } }, segs.automotivo), pLab = E.paleta(ficha, null, segs.laboratorio);
+check(pAuto.fundo === '#000000' && pAuto.hero === '#000000' && E.contraste(pAuto.cidade, pAuto.hero) >= 3 && E.contraste(pLab.cidade, pLab.hero) >= 3, 'cores da identidade: fundo da marca e a cidade com contraste mínimo de 3:1 no banner claro e no escuro');
+const agenteE = ler(path.join(RAIZ, 'agente', 'AGENTE-EXECUCAO-WIN7MED.md'));
+check(['identidade.json', 'creditos.json', 'marcas.json', 'composicao.json', 'segmentos.json', 'extras', 'plano.segmento'].every((k) => agenteE.includes(k)) && E.HEROS.concat(E.DEPS, E.LOGOS, E.MOTIVOS).every((k) => agenteE.includes('`' + k + '`')), 'agente do robô 3 descreve a etapa criativa e as composições do modelo elegante');
 
 // ---------------------------------------------------------------- coerência agente x motor
 const agente = ler(path.join(RAIZ, 'agente', 'AGENTE-EXECUCAO-WIN7MED.md'));

@@ -1,0 +1,302 @@
+// Cérebro Win7 · robô 3 · modelo elegante por segmento (ADR-010, pedido do Viny em 24/11/2026).
+// O segmento decide a composição da página (banner, depoimentos, logos, localização), a fonte, o tom e o motion graphic;
+// as cores vêm da logo e da leitura da identidade (identidade.json, escrita pela IA). Ordem fixa: banner, depoimentos,
+// logos, localização; seção fora do padrão só com pedido ("extras" no plano). Mesmos dados da página real do robô 3
+// (ExecucaoW7.dadosPagina): formulário Win7 ou pré-integração, GTM, RT, vídeo, depoimentos, convênios, cidades.
+(function (raiz) {
+  'use strict';
+  var VERSAO = '1.0.0';
+  var HEROS = ['dividido', 'editorial', 'painel'], DEPS = ['escada', 'palco', 'leque'], LOGOS = ['fios', 'cartoes', 'faixa'], LOCAIS = ['foto', 'mapa'];
+  var MOTIVOS = ['rastro', 'mapa', 'moleculas', 'brilho', 'seda', 'pulso'];
+  var PLAY = '<span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>';
+  var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>';
+  var SILHUETA = '<svg class="silhueta" viewBox="0 0 200 220" aria-hidden="true"><circle cx="100" cy="80" r="42" fill="currentColor"/><path d="M18 220c0-54 37-92 82-92s82 38 82 92z" fill="currentColor"/></svg>';
+  var FECHAR = '<button class="fechar" type="button" data-fecha aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>';
+
+  function texto(x) { return x === undefined || x === null ? '' : String(x).trim(); }
+  function lista(x) { return Array.isArray(x) ? x : []; }
+  function norm(t) { return texto(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/-/g, ' '); }
+  function esc(t) { return texto(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function digitos(t) { return texto(t).replace(/\D/g, ''); }
+  function juntar(xs) { xs = lista(xs).filter(Boolean); return xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : (xs[0] || ''); }
+  function semente(t) { var h = 2166136261; t = texto(t); for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function sorteio(s) { return function () { s = s + 0x6D2B79F5 | 0; var t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function n1(v) { return (Math.round(v * 10) / 10).toString(); }
+
+  // ---------------------------------------------------------------- cores
+  function rgb(h) { h = texto(h).replace('#', ''); if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join(''); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function hex(c) { return '#' + c.map(function (v) { return Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'); }).join(''); }
+  function lum(h) { return rgb(h).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
+  function contraste(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function misturar(a, b, t) { var x = rgb(a), y = rgb(b); return hex(x.map(function (v, i) { return v * (1 - t) + y[i] * t; })); }
+  function cor(h, padrao) { return /^#[0-9a-f]{6}$/i.test(texto(h)) ? texto(h).toLowerCase() : padrao; }
+
+  /** Paleta da página: cores da logo (ficha.cores) + leitura da identidade (identidade.json) + tom do segmento. */
+  function paleta(f, ident, perfil) {
+    var c = (f && f.cores) || {}, ic = (ident && ident.cores) || {};
+    var marca = cor(c.marca, '#1f4f7a'), escura = cor(c.marca_escura, '#14283c'), dest = cor(ic.destaque || c.destaque, '#f0aa27'), apoio = cor(c.apoio, dest);
+    var vivo = cor(ic.destaque_vivo, dest), profundo = cor(ic.destaque_profundo, escura);
+    var tom = perfil.tom === 'escuro' ? 'escuro' : 'claro', heroF = perfil.hero_fundo === 'claro' ? 'claro' : 'escuro';
+    var fundo = tom === 'escuro' ? cor(ident && ident.fundo, '#0b0b0c') : misturar('#ffffff', marca, 0.035);
+    var hero = heroF === 'escuro' ? (tom === 'escuro' ? fundo : escura) : fundo;
+    var candidatas = heroF === 'escuro' ? [vivo, dest, apoio, '#ffffff'] : [dest, marca, escura, '#111111'];
+    var cidade = candidatas.filter(function (x) { return contraste(x, hero) >= 3; })[0];
+    return { tom: tom, hero_fundo: heroF, marca: marca, marca_escura: escura, destaque: dest, destaque_vivo: vivo, destaque_fundo: profundo, apoio: apoio,
+      fundo: fundo, hero: hero, cidade: cidade, cromo_claro: cor(ic.cromo_claro, '#f1f1f3'), cromo_escuro: cor(ic.cromo_escuro, '#9b9ba1') };
+  }
+
+  // ---------------------------------------------------------------- segmento e composição
+  /** O segmento sai do que o cliente é e do que ele anuncia (nome, serviços, público, copy, palavras-chave). plano.segmento força. */
+  function escolherSegmento(f, plano, perfis) {
+    var forcado = texto((plano || {}).segmento) || texto((f || {}).segmento);
+    if (forcado) {
+      if (!perfis[forcado]) return { erro: 'Segmento "' + forcado + '" não existe em segmentos.json: a IA cria o perfil antes de montar.' };
+      if (perfis[forcado].rascunho) return { erro: 'O perfil "' + forcado + '" ainda é rascunho: a IA completa o perfil em segmentos.json antes de montar.', chave: forcado };
+      return { chave: forcado, perfil: perfis[forcado], achados: ['definido no plano'] };
+    }
+    var c = (f && f.cliente) || {};
+    var corpo = norm([c.nome, lista(f && f.paginas).map(function (p) { return p.servico; }).join(' '), f && f.publico,
+      lista(plano && plano.paginas).map(function (p) { return texto(p.servico) + ' ' + texto((p.copy || {}).subtitulo) + ' ' + lista(p.grupos).map(function (g) { return lista(g.palavras).join(' '); }).join(' '); }).join(' ')].join(' '));
+    var melhor = null;
+    Object.keys(perfis).forEach(function (k) {
+      var p = perfis[k], ach = lista(p.gatilhos).filter(function (g) { return corpo.indexOf(norm(g)) >= 0; }), pts = ach.length - (p.rascunho ? 0.5 : 0);
+      if (!melhor || pts > melhor.pts) melhor = { chave: k, perfil: p, achados: ach, pts: pts };
+    });
+    if (!melhor || melhor.pts <= 0) return { erro: 'Nenhum segmento reconhecido: a IA cria o perfil do segmento em segmentos.json (ou define "segmento" no plano).' };
+    if (melhor.perfil.rascunho) return { erro: 'O segmento "' + melhor.perfil.nome + '" ainda é rascunho: a IA completa o perfil em segmentos.json antes de montar.', chave: melhor.chave };
+    return melhor;
+  }
+
+  function assinatura(c) { return [c.hero, c.depoimentos, c.logos, c.local].join('/'); }
+  /** Composição do cliente: a guardada (estável), a pedida no plano ou uma das opções do segmento, sem repetir o último cliente do mesmo segmento. */
+  function escolherComposicao(chave, perfil, nome, guardada, ultima, pedida) {
+    var op = perfil.composicao || {};
+    function valida(c) { return c && HEROS.indexOf(c.hero) >= 0 && DEPS.indexOf(c.depoimentos) >= 0 && LOGOS.indexOf(c.logos) >= 0 && LOCAIS.indexOf(c.local) >= 0; }
+    if (pedida && valida(pedida)) return Object.assign({ segmento: chave, origem: 'pedida no plano' }, pedida);
+    if (guardada && guardada.segmento === chave && valida(guardada)) return Object.assign({}, guardada, { origem: 'guardada (composicao.json)' });
+    // principal: a primeira opção de cada lista (única do segmento); o cliente seguinte do mesmo segmento recebe uma alternativa
+    var principal = { segmento: chave, hero: lista(op.hero)[0] || 'dividido', depoimentos: lista(op.depoimentos)[0] || 'escada', logos: lista(op.logos)[0] || 'faixa', local: lista(op.local)[0] || 'mapa' };
+    if (!ultima || assinatura(ultima) !== assinatura(principal)) return Object.assign(principal, { origem: 'principal do segmento' });
+    var alternativas = [];
+    lista(op.hero).forEach(function (h) { lista(op.depoimentos).forEach(function (d) { lista(op.logos).forEach(function (l) {
+      var c = { segmento: chave, hero: h, depoimentos: d, logos: l, local: lista(op.local)[0] || 'mapa' };
+      if (h !== principal.hero || d !== principal.depoimentos) alternativas.push(c);
+    }); }); });
+    if (!alternativas.length) return Object.assign(principal, { origem: 'principal do segmento (sem alternativa)' });
+    return Object.assign({}, alternativas[Math.floor(sorteio(semente(nome))() * alternativas.length)], { origem: 'alternativa do segmento (o último cliente usou a principal)' });
+  }
+
+  // ---------------------------------------------------------------- motion graphics (um por segmento, geometria pela semente do nome)
+  function suave(pts, fechar) {
+    var n = pts.length, s = 'M' + n1(pts[0][0]) + ' ' + n1(pts[0][1]);
+    for (var i = 0; i < (fechar ? n : n - 1); i++) {
+      var p0 = pts[(i - 1 + n) % n] || pts[i], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n] || p2;
+      if (!fechar) { p0 = pts[Math.max(0, i - 1)]; p3 = pts[Math.min(n - 1, i + 2)]; }
+      s += 'C' + [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]].map(n1).join(' ');
+    }
+    return s + (fechar ? 'Z' : '');
+  }
+  function motivoHtml(m, nome) {
+    var s = sorteio(semente(nome + '·' + m));
+    if (m === 'rastro') {
+      var linhas = [['14%', '38%', '6.5s', '.4s', 'var(--destaque-vivo)', '2px', '.8'], ['27%', '26%', '9s', '2.1s', '#fff', '1px', '.5'], ['41%', '44%', '7.4s', '1.2s', 'var(--destaque-vivo)', '1px', '.6'],
+        ['63%', '30%', '10s', '3.3s', '#fff', '1px', '.4'], ['76%', '50%', '8.2s', '.9s', 'var(--destaque-vivo)', '2px', '.7'], ['88%', '22%', '11s', '4.6s', '#fff', '1px', '.35']];
+      return '<div class="rastros">' + linhas.map(function (l) { return '<i style="--y:' + l[0] + ';--w:' + l[1] + ';--t:' + l[2] + ';--d:' + l[3] + ';--c:' + l[4] + ';--h:' + l[5] + ';--o:' + l[6] + '"></i>'; }).join('') + '</div>' +
+        '<svg class="carroceria" viewBox="0 0 1200 320" aria-hidden="true"><defs>' +
+        '<linearGradient id="g-cromo" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#f1f1f3" stop-opacity=".9"/><stop offset=".55" stop-color="#8d8d93" stop-opacity=".8"/><stop offset=".8" stop-color="#e6e6ea" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+        '<linearGradient id="g-verm" x1="0" x2="1"><stop offset="0" style="stop-color:var(--destaque-fundo);stop-opacity:0"/><stop offset=".35" style="stop-color:var(--destaque-vivo)"/><stop offset=".75" style="stop-color:var(--destaque)"/><stop offset="1" style="stop-color:var(--destaque-fundo);stop-opacity:0"/></linearGradient></defs>' +
+        '<path class="bico traco-anima" style="--d:.15s" pathLength="1" d="M30 236 C 110 236, 210 222, 300 196"/>' +
+        '<path class="base traco-anima" style="--d:.25s" pathLength="1" d="M70 262 C 330 236, 640 214, 860 214 C 1000 214, 1110 236, 1190 280"/>' +
+        '<path class="friso traco-anima" style="--d:.8s" pathLength="1" d="M560 262 C 680 254, 800 252, 940 256"/></svg>';
+    }
+    if (m === 'mapa') return '<svg class="mapa" data-mapa data-semente="' + esc(nome) + '" data-aneis="22" data-realce="9" viewBox="0 0 1600 1100" width="1600" height="1100"></svg>';
+    if (m === 'moleculas') {
+      var nos = [], r, c;
+      for (r = 0; r < 7; r++) for (c = 0; c < 10; c++) {
+        var x = 50 + c * 74 + (r % 2 ? 37 : 0), y = 40 + r * 66, dx = (x - 380) / 330, dy = (y - 240) / 220;
+        if (dx * dx + dy * dy <= 1 && s() < 0.55) nos.push([x + (s() - 0.5) * 22, y + (s() - 0.5) * 22]);
+      }
+      var lig = [];
+      nos.forEach(function (a, i) { nos.forEach(function (b, j) { if (j > i && Math.hypot(a[0] - b[0], a[1] - b[1]) < 96 && s() < 0.75) lig.push([a, b]); }); });
+      return '<svg class="moleculas" viewBox="0 0 760 480" aria-hidden="true">' +
+        lig.map(function (l, k) { return '<path class="traco-anima" style="--d:' + (0.3 + k * 0.03).toFixed(2) + 's" pathLength="1" d="M' + n1(l[0][0]) + ' ' + n1(l[0][1]) + 'L' + n1(l[1][0]) + ' ' + n1(l[1][1]) + '"/>'; }).join('') +
+        nos.map(function (p, k) { return '<circle' + (s() < 0.3 ? ' class="n2"' : '') + ' style="--d:' + (0.25 + k * 0.05).toFixed(2) + 's" cx="' + n1(p[0]) + '" cy="' + n1(p[1]) + '" r="' + n1(4 + s() * 5) + '"/>'; }).join('') + '</svg>';
+    }
+    if (m === 'brilho') {
+      var fa = '';
+      for (var k = 0; k < 8; k++) fa += '<span class="faisca" style="--x:' + Math.round(8 + s() * 84) + '%;--y:' + Math.round(8 + s() * 70) + '%;--s:' + Math.round(10 + s() * 16) + 'px;--d:' + (0.8 + s() * 5).toFixed(1) + 's"></span>';
+      return '<svg class="sorriso" viewBox="0 0 1200 240" aria-hidden="true"><path class="traco-anima" style="--d:.3s" pathLength="1" d="M60 40 C 300 ' + Math.round(200 + s() * 20) + ', 900 ' + Math.round(200 + s() * 20) + ', 1140 40"/></svg>' + fa;
+    }
+    if (m === 'seda') {
+      var fios = '';
+      for (var i = 0; i < 5; i++) {
+        var base = 110 + i * 78, a = 38 + s() * 48, fi = s() * Math.PI * 2, pts = [];
+        for (var xx = 0; xx <= 2400; xx += 100) pts.push([xx, base + a * Math.sin(2 * Math.PI * xx / 1200 + fi) + 10 * Math.sin(2 * Math.PI * xx / 400 + fi * 2)]);
+        fios += '<path style="stroke-width:' + n1(1 + s() * 2.6) + ';opacity:' + (0.18 + s() * 0.34).toFixed(2) + '" d="' + suave(pts, false) + '"/>';
+      }
+      return '<svg class="seda" viewBox="0 0 2400 560" preserveAspectRatio="none" aria-hidden="true">' + fios + '</svg>';
+    }
+    if (m === 'pulso') {
+      var d = 'M0 90', xs = [150 + s() * 60, 560 + s() * 60, 950 + s() * 60];
+      xs.forEach(function (x) { d += 'L' + n1(x) + ' 90L' + n1(x + 14) + ' 80L' + n1(x + 28) + ' 90L' + n1(x + 44) + ' 90L' + n1(x + 54) + ' 22L' + n1(x + 66) + ' 148L' + n1(x + 76) + ' 90L' + n1(x + 100) + ' 90L' + n1(x + 122) + ' 74L' + n1(x + 144) + ' 90'; });
+      d += 'L1200 90';
+      return '<svg class="pulso" viewBox="0 0 1200 170" preserveAspectRatio="none" aria-hidden="true"><path class="traco-anima" style="--d:.2s" pathLength="1" d="' + d + '"/></svg>';
+    }
+    return '';
+  }
+
+  // ---------------------------------------------------------------- montagem da página real
+  /**
+   * d: ExecucaoW7.dadosPagina(...) ({ v, real }).
+   * ctx: { modelo (tema.html), wa, base (caminho de assets/), perfil, segmento, composicao, identidade, imagens {papel: {arquivo, largura, altura, posicao, descricao, fonte}},
+   *        marcas ({ titulo, itens:[{nome, arquivo, altura}] }), logo_escura, pagina (página do plano), ficha, validarReal (opcional) }
+   * Devolve { html, erros, avisos, decisoes }.
+   */
+  function montar(d, ctx) {
+    var v = d.v, r = d.real, c = r.copy || {}, perfil = ctx.perfil, comp = Object.assign({}, ctx.composicao), ident = ctx.identidade || {}, img = ctx.imagens || {};
+    var base = texto(ctx.base), saude = v.setor !== 'geral', decisoes = [], erros = [], avisos = [];
+    var vr = ctx.validarReal ? ctx.validarReal(v, r) : { erros: [], avisos: [] };
+    erros = erros.concat(vr.erros); avisos = avisos.concat(vr.avisos);
+    if (erros.length) return { html: '', erros: erros, avisos: avisos, decisoes: decisoes };
+    var pal = paleta(ctx.ficha || { cores: v.cores }, ident, perfil), fo = perfil.fontes || {};
+    var raizSite = texto(r.raiz), ig = r.integracoes || {}, integrado = !!(texto(ig.data_cliente) && texto(ig.data_form));
+    var wa = digitos(r.whatsapp), wa55 = wa.length >= 12 ? wa : '55' + wa, tel = digitos(r.telefone);
+    var pag = ctx.pagina || {}, extras = lista(pag.extras).map(norm);
+    function foto(papel, extra) {
+      var i = img[papel]; if (!i) return '';
+      return '<img src="' + esc(base + i.arquivo) + '" alt="' + esc((extra && extra.alt) || '') + '" width="' + (i.largura || 1600) + '" height="' + (i.altura || 1000) + '" style="object-position:' + esc(i.posicao || '50% 50%') + '"' + (extra && extra.prio ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"') + '>';
+    }
+
+    // banner
+    var usaFotoBanner = !!img.banner && (comp.hero === 'painel' || pal.hero_fundo === 'escuro');
+    if (img.banner && !usaFotoBanner) decisoes.push('foto do banner guardada: no banner claro ela não entra atrás do texto (só na composição painel)');
+    var selo = r.selo && texto(r.selo.numero) ? '<p class="selo"><b>' + esc(r.selo.numero) + '</b>' + esc(r.selo.texto) + '</p>' : '';
+    var pontos = lista(c.pontos).length ? '<ul class="pontos">' + lista(c.pontos).slice(0, 3).map(function (p) { return '<li>' + CHECK + '<span>' + esc(p) + '</span></li>'; }).join('') + '</ul>' : '';
+    var vd = r.video || null;
+    var video = vd && vd.arquivo
+      ? '<div class="video" id="video">' + (vd.poster ? '<img src="' + esc(base + vd.poster) + '" alt="' + esc(vd.alt || v.nome) + '" width="1200" height="675" fetchpriority="high">' : '') +
+        '<button type="button" data-video="' + esc(base + vd.arquivo) + '" data-evento="play_video_hero" aria-label="Assistir ao vídeo">' + PLAY + '<span class="legenda">' + esc(c.legenda_video || 'Conheça a nossa estrutura') + '</span></button></div>'
+      : '<div class="video simulado" id="video"><div class="cena" aria-hidden="true"><span class="bk k1"></span><span class="bk k2"></span><span class="bk k3"></span><span class="varre"></span></div>' +
+        '<button type="button" disabled aria-label="Vídeo em produção">' + PLAY + '<span class="legenda">' + esc(c.legenda_video || 'Conheça a nossa estrutura') + '</span></button><span class="etiqueta-ilustr selo-video">Vídeo em produção</span></div>';
+
+    // depoimentos (sempre a primeira seção depois do banner)
+    var deps = lista(r.depoimentos).filter(function (x) { return x && texto(x.video); }), depsPrev = !deps.length && !!r.depoimentos_previstos;
+    var depHtml = '';
+    if (deps.length || depsPrev) {
+      var itensDep = deps.length
+        ? deps.slice(0, 6).map(function (x, i) { return '<li class="dep" data-revela="janela" style="--d:' + (i * 0.14).toFixed(2) + 's">' + (x.poster ? '<img src="' + esc(base + x.poster) + '" alt="" loading="lazy">' : SILHUETA) + '<button type="button" data-video="' + esc(base + x.video) + '" data-evento="play_depoimento" aria-label="Assistir ao depoimento ' + (i + 1) + '"><span class="rot">Depoimento em vídeo</span></button></li>'; }).join('')
+        : [0, 1, 2].map(function (i) { return '<li class="dep" data-revela="janela" style="--d:' + (i * 0.14).toFixed(2) + 's">' + SILHUETA + '<div class="dep-capa" role="img" aria-label="Depoimento em vídeo em produção"><span class="rot"><span class="etiqueta-ilustr">Em produção</span>Depoimento em vídeo</span></div></li>'; }).join('');
+      depHtml = '<section class="depoimentos" aria-labelledby="t-dep"><div class="wrap"><div class="dep-intro"><div class="cab-sec"><h2 id="t-dep" class="titulo" data-revela="linha">' + esc(c.dep_titulo || perfil.rotulos.depoimentos) + '</h2>' +
+        (depsPrev ? '<span class="chip-ilustr" data-revela="suave" style="--d:.3s">Em produção</span></div><p class="dep-nota" data-revela="suave" style="--d:.2s">Os vídeos de quem já foi atendido entram aqui assim que forem gravados.</p>' : '</div>') +
+        '</div><ul class="deps">' + itensDep + '</ul></div></section>';
+      decisoes.push('depoimentos logo depois do banner (' + comp.depoimentos + ')' + (depsPrev ? ', em produção' : ', ' + deps.length + ' vídeo(s)'));
+    } else decisoes.push('sem depoimentos combinados: a seção não entra');
+
+    // logos: marcas atendidas (com prova) ou convênios/parceiros da ficha
+    var itensLogo = [], tituloLogos = '', listaDlg = '';
+    if (ctx.marcas && lista(ctx.marcas.itens).length) {
+      tituloLogos = texto(ctx.marcas.titulo) || perfil.rotulos.logos;
+      itensLogo = ctx.marcas.itens.map(function (m) { return '<img src="' + esc(base + m.arquivo) + '" alt="' + esc(m.nome) + '" style="--h:' + (Number(m.altura) || 26) + 'px" loading="lazy">'; });
+    } else {
+      var convs = lista(r.convenios).filter(function (x) { return x && texto(x.nome); });
+      if (convs.length) {
+        tituloLogos = c.conv_titulo || perfil.rotulos.logos;
+        itensLogo = convs.slice(0, 12).map(function (x) { return x.logo ? '<img class="raster" src="' + esc(base + x.logo) + '" alt="' + esc(x.nome) + '" style="--h:64px;filter:none;opacity:1;border-radius:10px" loading="lazy">' : '<span class="nome-tile"><i aria-hidden="true">' + esc(texto(x.nome).charAt(0).toUpperCase()) + '</i>' + esc(x.nome) + '</span>'; });
+        var ordem = convs.map(function (x) { return texto(x.nome); }).sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
+        listaDlg = '<dialog id="lista-logos" aria-labelledby="t-lista"><div class="dlg-topo"><div><h2 id="t-lista" class="titulo">' + esc(saude ? 'Convênios aceitos' : 'Parceiros') + '</h2><p>' + convs.length + ' ' + (saude ? (convs.length > 1 ? 'convênios' : 'convênio') : (convs.length > 1 ? 'parceiros' : 'parceiro')) + '</p></div>' + FECHAR + '</div>' +
+          '<label class="busca"><input type="search" placeholder="Buscar na lista" aria-label="Buscar na lista" data-busca autocomplete="off"></label><ul class="lista">' + ordem.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' +
+          '<p class="lista-vazia" hidden>Nenhum resultado. Fale com a gente pelo WhatsApp.</p><p class="dlg-rodape">Não encontrou o seu? Fale com a gente pelo WhatsApp.</p></dialog>';
+      }
+    }
+    var logosHtml = '';
+    if (itensLogo.length) {
+      if (comp.logos === 'fios' && itensLogo.length > 6) { comp.logos = lista(perfil.composicao.logos).filter(function (x) { return x !== 'fios'; })[0] || 'faixa'; decisoes.push('logos em ' + comp.logos + ': mais de 6 itens não cabem entre os fios'); }
+      var lis = itensLogo.map(function (h, i) { return '<li data-revela="suave" style="--d:' + (0.15 + i * 0.07).toFixed(2) + 's">' + h + '</li>'; }).join('');
+      var dups = itensLogo.map(function (h) { return '<li class="dup" aria-hidden="true">' + h.replace(/ alt="[^"]*"/, ' alt=""') + '</li>'; }).join('');
+      logosHtml = '<section class="marcas" aria-labelledby="t-logos"><div class="wrap"><div class="cab-sec"><h2 id="t-logos" class="titulo" data-revela="linha">' + esc(tituloLogos) + '</h2></div>' +
+        '<div class="logos-faixa" data-revela="traco"><ul class="logos-m" style="--n:' + itensLogo.length + '">' + lis + dups + '</ul></div>' +
+        (listaDlg ? '<div class="acoes"><button class="btn-lista" type="button" data-abre="lista-logos" data-evento="abrir_lista_convenios">Ver lista completa (' + lista(r.convenios).length + ')</button></div>' : '') + '</div></section>';
+      decisoes.push('logos "' + tituloLogos + '" em ' + comp.logos + ' (' + itensLogo.length + ')');
+    }
+
+    // seções fora do padrão: só com pedido no plano ("extras")
+    var servHtml = '', faixaHtml = '';
+    if (extras.indexOf('servicos') >= 0) {
+      var alvo = norm(lista(pag.grupos).map(function (g) { return lista(g.palavras).join(' '); }).join(' ') + ' ' + texto(c.subtitulo) + ' ' + texto(pag.servico));
+      var servs = lista(perfil.servicos).filter(function (s) { return lista(s.palavras).some(function (w) { return alvo.indexOf(norm(w)) >= 0; }) && img['servico:' + s.imagem]; }).slice(0, 4);
+      if (servs.length) {
+        servHtml = '<section class="servicos" aria-labelledby="t-serv"><div class="wrap"><div class="cab-sec"><h2 id="t-serv" class="titulo" data-revela="linha">' + esc(perfil.rotulos.servicos) + '</h2></div><ul class="tiles" style="--n:' + servs.length + '">' +
+          servs.map(function (s, i) { return '<li data-revela="janela" style="--d:' + (i * 0.12).toFixed(2) + 's"><button class="tile" type="button" data-abre="agendar" data-evento="clique_servico" data-texto-wa="' + esc(s.texto_whatsapp) + '">' + foto('servico:' + s.imagem, { alt: img['servico:' + s.imagem].descricao }) + '<span class="t-txt"><strong>' + esc(s.nome) + '</strong><span class="t-acao">Pedir orçamento</span></span></button></li>'; }).join('') + '</ul></div></section>';
+        decisoes.push('seção pedida "' + perfil.rotulos.servicos + '" com ' + servs.length + ' serviços');
+      }
+    }
+    if (extras.indexOf('faixa') >= 0 && img.faixa) {
+      var conf = lista((ctx.ficha || {}).diferenciais).filter(function (x) { return x.status === 'confirmado'; }).map(function (x) { return texto(x.texto); });
+      var tf = conf.filter(function (t) { return lista((perfil.faixa || {}).titulo).some(function (w) { return norm(t).indexOf(norm(w)) >= 0; }); })[0];
+      if (tf) { faixaHtml = '<section class="paralaxe faixa-img" aria-labelledby="t-faixa"><div class="foto">' + foto('faixa') + '</div><div class="wrap"><h2 id="t-faixa" class="titulo" data-revela="linha">' + esc(tf) + '</h2><button class="cta" type="button" data-abre="agendar" data-evento="clique_agendar_faixa">{{WA_ICO}}' + esc(c.cta) + '</button></div></section>'; decisoes.push('faixa pedida: "' + tf + '"'); }
+    }
+
+    // localização
+    var localTipo = comp.local === 'foto' && !img.local ? 'mapa' : comp.local;
+    if (localTipo !== comp.local) decisoes.push('localização em mapa: não há foto de localização no banco');
+    comp.local = localTipo;
+    var atende = lista(r.atende);
+    var localHtml = '<section class="local' + (localTipo === 'foto' ? ' paralaxe' : '') + '" aria-label="Localização" data-local>' +
+      (localTipo === 'foto' ? '<div class="foto">' + foto('local') + '</div>' : '<div class="local-fundo" aria-hidden="true"><svg class="mapa" data-mapa data-semente="' + esc(v.nome) + '" data-aneis="16" data-realce="5" data-depois viewBox="0 0 1600 1100" width="1600" height="1100"></svg><span class="pino"><i></i><b></b><b></b></span></div>') +
+      '<div class="wrap"><p class="local-rot" data-revela="suave">' + PIN + esc(perfil.rotulos.local) + '</p><p class="end titulo" data-revela="linha">' + esc(r.endereco) + '</p>' +
+      (r.como_chegar === false ? '' : '<a class="chegar" data-revela="suave" style="--d:.25s" href="https://www.google.com/maps/search/?api=1&amp;query=' + encodeURIComponent(r.endereco).replace(/%20/g, '+') + '" target="_blank" rel="noopener" data-evento="clique_como_chegar">Como chegar</a>') +
+      (atende.length ? '<p class="atende" data-revela="suave" style="--d:.35s">Atendemos também quem vem de ' + esc(juntar(atende)) + '.</p>' : '') + '</div></section>';
+
+    // integrações (as mesmas da página padrão)
+    var gtm = /^GTM-[A-Z0-9]+$/.test(texto(ig.gtm)) ? texto(ig.gtm) : '', ads = /^AW-\d+$/.test(texto(ig.google_ads)) ? texto(ig.google_ads) : '';
+    var head = (gtm ? "<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','" + gtm + "');</script>" : '') +
+      (ads && !gtm ? '<script async src="https://www.googletagmanager.com/gtag/js?id=' + ads + '"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag("js",new Date());gtag("config","' + ads + '");</script>' : '');
+    var attrs = integrado
+      ? 'data-win7-form data-cliente="' + esc(ig.data_cliente) + '" data-form="' + esc(ig.data_form) + '" data-whatsapp="' + esc(wa55) + '" data-texto="' + esc(c.texto_whatsapp) + '" data-identificacao="' + esc(texto(r.identificacao)) + '"'
+      : 'data-pre-integracao data-whatsapp="' + esc(wa55) + '" data-texto="' + esc(c.texto_whatsapp) + '"';
+    var logoSrc = pal.tom === 'escuro' && ctx.logo_escura ? base + ctx.logo_escura : base + r.logo;
+    var banner = usaFotoBanner ? '<div class="banner-img">' + foto('banner', { prio: true }) + '</div>' : '';
+    var trocas = {
+      TOM: pal.tom, HERO_FUNDO: pal.hero_fundo, HERO: comp.hero, DEP: comp.depoimentos, LOGOS: comp.logos, LOCAL_TIPO: localTipo, MOTIVO: perfil.motivo, ACABAMENTO: esc(ident.acabamento || 'liso'),
+      ASSINATURA: esc(ctx.segmento + ' · ' + assinatura(comp) + ' · ' + perfil.motivo),
+      TITULO: esc(c.title), META_DESC: esc(c.description), FONTES_LINK: esc(fo.link || ''),
+      PRELOAD: usaFotoBanner ? '<link rel="preload" as="image" href="' + esc(base + img.banner.arquivo) + '" fetchpriority="high">' : '',
+      HEAD_EXTRA: head, BODY_INICIO: gtm ? '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=' + gtm + '" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>' : '',
+      COR_MARCA: pal.marca, COR_ESCURA: pal.marca_escura, COR_DESTAQUE: pal.destaque, COR_DESTAQUE_VIVO: pal.destaque_vivo, COR_DESTAQUE_FUNDO: pal.destaque_fundo, COR_APOIO: pal.apoio,
+      COR_CROMO_CLARO: pal.cromo_claro, COR_CROMO_ESCURO: pal.cromo_escuro, COR_FUNDO: pal.fundo, COR_HERO: pal.hero, COR_CIDADE: pal.cidade,
+      FONTE_TITULO: fo.titulo || 'system-ui,sans-serif', FONTE_TEXTO: fo.texto || 'system-ui,sans-serif', LARGURA_TITULO: fo.largura || '100%', PESO_TITULO: String(fo.peso || 600), CAIXA_TITULO: fo.caixa || 'none', ESPACO_TITULO: fo.espaco || '-.02em',
+      NOME: esc(v.nome), LOGO_SRC: esc(logoSrc), LOGO_ALT: esc(texto(c.alt_logo) || v.nome), RT: saude && texto(r.rt) ? '<p class="rt">RT: ' + esc(r.rt) + '</p>' : '',
+      FORM_ATTRS: attrs, TEL: 'tel:+55' + tel, FONE: esc(r.telefone),
+      COM_FOTO: usaFotoBanner ? ' com-foto' : '', BANNER_IMG: banner, MOTIVO_HTML: motivoHtml(perfil.motivo, v.nome), SELO: selo, BRILHO: ident.brilhos ? '<span class="brilho" aria-hidden="true"></span>' : '',
+      SERVICO: esc(v.servico), CIDADE: esc(v.cidade), SUB: esc(c.subtitulo), CTA: esc(c.cta), VIDEO: video, PONTOS: pontos,
+      DEPOIMENTOS: depHtml, LOGOS_SECAO: logosHtml, SERVICOS: servHtml, FAIXA: faixaHtml, LOCAL: localHtml,
+      NOME_RODAPE: esc(texto(v.nome).toUpperCase()), POLITICA_HREF: esc(raizSite + 'politica-de-privacidade/'), ETIQUETA: esc(base + 'win7-etiqueta.webp'),
+      DIALOGOS: listaDlg, SCRIPT_FORM: integrado ? '<script src="' + esc(base) + 'win7-form.js"' + (texto(ig.data_token) ? ' data-token="' + esc(ig.data_token) + '"' : '') + ' defer></script>' : ''
+    };
+    var html = String(ctx.modelo || '').replace(/\{\{([A-Z_0-9]+)\}\}/g, function (m, k) { return k === 'WA' || k === 'WA_ICO' ? m : (k in trocas ? trocas[k] : m); });
+    html = html.split('{{WA_ICO}}').join('<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="{{WA}}"/></svg>').split('{{WA}}').join(ctx.wa || '');
+    var restos = html.match(/\{\{[A-Z_0-9]+\}\}/g);
+    if (restos) erros.push('Marcador sem valor no modelo elegante: ' + restos.join(', '));
+    decisoes.unshift('composição ' + assinatura(comp) + ' · motion graphic ' + perfil.motivo + ' · tom ' + pal.tom + ' com banner ' + pal.hero_fundo);
+    return { html: erros.length ? '' : html, erros: erros, avisos: avisos, decisoes: decisoes, composicao: comp };
+  }
+
+  /** Conferência própria do modelo elegante (além da conferirReal): a ordem das seções. */
+  function conferir(html, opcoes) {
+    opcoes = opcoes || {};
+    var erros = [], corpo = html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<script[\s\S]*?<\/script>/g, '');
+    var pos = function (re) { var m = re.exec(corpo); return m ? m.index : -1; };
+    var hero = pos(/<section class="hero"/), dep = pos(/<section class="depoimentos"/), logos = pos(/<section class="marcas"/), local = pos(/<section class="local/);
+    var depois = corpo.slice(hero).match(/<\/section>\s*<section class="([a-z-]+)/);
+    if (dep >= 0 && depois && depois[1] !== 'depoimentos') erros.push('Depoimentos precisam vir logo depois do banner.');
+    if (logos >= 0 && dep >= 0 && logos < dep) erros.push('Logos antes dos depoimentos.');
+    if (local < 0 || (logos >= 0 && local < logos)) erros.push('Localização fora do lugar (vem por último).');
+    if (!opcoes.extras && /<section class="(servicos|paralaxe faixa-img)"/.test(corpo)) erros.push('Seção fora do padrão sem pedido.');
+    if (!/<meta name="w7-modelo" content="elegante · /.test(html)) erros.push('Página sem a assinatura do modelo elegante.');
+    return { erros: erros };
+  }
+
+  raiz.LpEleganteW7 = { VERSAO: VERSAO, HEROS: HEROS, DEPS: DEPS, LOGOS: LOGOS, LOCAIS: LOCAIS, MOTIVOS: MOTIVOS,
+    norm: norm, contraste: contraste, paleta: paleta, escolherSegmento: escolherSegmento, escolherComposicao: escolherComposicao, assinatura: assinatura, motivoHtml: motivoHtml, montar: montar, conferir: conferir };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
