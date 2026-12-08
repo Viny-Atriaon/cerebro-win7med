@@ -9,7 +9,7 @@
   - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.
   - **Conferido:** `npm test` (robô 3 com 74 checagens) e o cliente de exemplo no navegador em 375, 768 e 1440 px: sem rolagem lateral, sem erro de console, resposta na página, botão abrindo o formulário.
   - **Não feito:** `entregas --padrao` e a LP modelo da reunião seguem sem o campo. IA generativa, voz pelo servidor e painel continuam fora deste repositório. Nenhuma página de cliente foi remontada nem republicada.
-  - PR-028.
+  - Commit `c960af8`, PR-028.
 - **Modelo elegante por segmento no robô 3 (24/11, ADR-010, pedido do Viny):** as páginas reais agora saem do modelo elegante, com layout próprio por segmento e o visual da identidade do cliente. O antigo continua em `entregas --padrao`.
   - **Motor e modelo:** `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/elegante/tema.html` e os perfis em `motor2-execucao/elegante/segmentos.json`. Os perfis completos são automotivo, saude-imagem, laboratorio, odontologia, estetica e clinica-medica. Gastronomia ainda é rascunho.
   - **O que cada perfil define:** composição principal única (banner, depoimentos, logos, localização), fonte, tom e motion graphic.
