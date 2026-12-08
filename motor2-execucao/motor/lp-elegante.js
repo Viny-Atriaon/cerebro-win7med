@@ -180,6 +180,37 @@
       : '<div class="video simulado" id="video"><div class="cena" aria-hidden="true"><span class="bk k1"></span><span class="bk k2"></span><span class="bk k3"></span><span class="varre"></span></div>' +
         '<button type="button" disabled aria-label="Vídeo em produção">' + PLAY + '<span class="legenda">' + esc(c.legenda_video || 'Conheça a nossa estrutura') + '</span></button><span class="etiqueta-ilustr selo-video">Vídeo em produção</span></div>';
 
+    // campo de pergunta (ADR-011): toda página sai inteligente; o catálogo só usa dado confirmado do cliente
+    var MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>';
+    var SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></svg>';
+    var convsP = lista(r.convenios).filter(function (x) { return x && texto(x.nome); }).map(function (x) { return texto(x.nome); });
+    var onde = 'Estamos em ' + texto(r.endereco) + '.' + (lista(r.atende).length ? ' Atendemos também quem vem de ' + juntar(lista(r.atende)) + '.' : '');
+    var itensP = [
+      { id: 'local', palavras: ['onde', 'endereco', 'localiza', 'fica', 'chegar', 'perto', 'bairro', 'mapa', 'estaciona'], resposta: onde + ' Se quiser, a equipe manda a localização pelo WhatsApp.', botao: 'Receber a localização no WhatsApp' },
+      { id: 'preco', palavras: ['preco', 'valor', 'quanto', 'custa', 'orcamento', 'barato', 'desconto', 'parcela', 'pix', 'cartao', 'pagamento'], resposta: 'Valores e formas de pagamento a equipe informa pelo WhatsApp, de acordo com o que você precisa.', botao: 'Pedir valores no WhatsApp' },
+      { id: 'agendar', palavras: ['agendar', 'agenda', 'marcar', 'horario', 'vaga', 'hoje', 'amanha', 'sabado', 'domingo', 'aberto', 'funciona', 'atende'], resposta: 'Dias e horários disponíveis a equipe confirma pelo WhatsApp e já deixa o seu atendimento marcado.', botao: 'Ver horários no WhatsApp' },
+      { id: 'servico', palavras: ['faz', 'fazem', 'tem', 'realiza', 'servico', 'trabalha', 'tipo', 'quais'], resposta: 'Trabalhamos com ' + texto(v.servico).toLowerCase() + ' em ' + texto(v.cidade) + '. Conte pelo WhatsApp o que você precisa e a equipe confirma se fazemos e como funciona.', botao: 'Perguntar no WhatsApp' },
+      { id: 'contato', palavras: ['telefone', 'ligar', 'whatsapp', 'contato', 'falar', 'atendente', 'humano', 'pessoa'], resposta: 'Você fala com a equipe pelo WhatsApp ou pelo telefone ' + texto(r.telefone) + '.', botao: 'Falar com a equipe no WhatsApp' }
+    ];
+    if (saude) {
+      itensP.push({ id: 'convenio', palavras: ['convenio', 'plano', 'particular', 'unimed', 'amil', 'bradesco', 'sulamerica', 'cassi', 'geap', 'ipasgo', 'hapvida', 'aceita', 'cobre'].concat(convsP.map(function (n) { return norm(n).replace(/[^a-z0-9 ]/g, ' ').trim(); }).filter(Boolean)),
+        resposta: convsP.length ? 'Atendemos ' + juntar(convsP.slice(0, 8)) + (convsP.length > 8 ? ', entre outros' : '') + '. A cobertura do seu plano a equipe confirma pelo WhatsApp.' : 'A equipe confirma pelo WhatsApp se atendemos o seu convênio e como funciona o atendimento particular.', botao: 'Confirmar meu convênio no WhatsApp' });
+      itensP.push({ id: 'preparo', palavras: ['preparo', 'jejum', 'preparar', 'pedido medico', 'guia', 'resultado', 'laudo', 'demora', 'prazo'], resposta: 'Orientações de preparo, documentos e prazo de resultado a equipe envia pelo WhatsApp, de acordo com o seu caso.', botao: 'Receber as orientações no WhatsApp' });
+      itensP.push({ id: 'clinico', palavras: ['dor', 'sintoma', 'remedio', 'diagnostico', 'tratamento', 'cura', 'doenca', 'normal', 'grave'], resposta: 'Por aqui não é possível avaliar sintomas nem indicar tratamento. Quem pode orientar é o profissional de saúde, no atendimento. A equipe ajuda a marcar pelo WhatsApp.', botao: 'Marcar atendimento no WhatsApp' });
+      itensP.push({ id: 'urgencia', urgencia: true, palavras: ['infarto', 'desmai', 'falta de ar', 'sangramento forte', 'convuls', 'avc', 'derrame', 'suicid', 'me matar', 'emergencia', 'socorro'], resposta: 'Em situação de emergência, ligue agora para o SAMU no 192 ou vá ao pronto-socorro mais próximo. Se precisar conversar, o CVV atende no 188.' });
+    }
+    var catalogo = { itens: itensP, botao: c.cta, texto: texto(c.texto_whatsapp), aviso: 'Resposta automática, com base nas informações desta página. A equipe confirma tudo no atendimento.',
+      padrao: { id: 'outro', resposta: 'Essa eu prefiro que a equipe responda com certeza. Mande a sua pergunta pelo WhatsApp e o atendimento retorna.', botao: 'Enviar a pergunta no WhatsApp' } };
+    var sugestoes = (saude ? ['Atende o meu convênio?', 'Onde fica?', 'Como agendar?'] : ['Quanto custa?', 'Onde fica?', 'Como agendar?']);
+    var perguntaHtml = '<div class="pergunta" id="pergunta"><div class="pg-busca" role="search" aria-label="Pergunte e receba a resposta aqui na página"><label for="pg-q">Tem alguma dúvida? Pergunte por texto ou por voz.</label>' +
+      '<div class="pg-campo"><input id="pg-q" type="search" name="pergunta" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="' + esc(sugestoes[0]) + '">' +
+      '<button type="button" class="pg-mic" aria-label="Perguntar por voz" aria-pressed="false" data-evento="pergunta_voz">' + MIC + '</button>' +
+      '<button type="button" class="pg-enviar" aria-label="Perguntar">' + SETA + '</button></div></div>' +
+      '<ul class="pg-sug">' + sugestoes.map(function (s) { return '<li><button type="button" data-pergunta="' + esc(s) + '">' + esc(s) + '</button></li>'; }).join('') + '</ul>' +
+      '<div class="pg-resposta" aria-live="polite" hidden></div>' +
+      '<script type="application/json" id="w7-perguntas">' + JSON.stringify(catalogo).replace(/</g, '\\u003c') + '</script></div>';
+    decisoes.push('campo de pergunta com texto e microfone no banner (' + itensP.length + ' temas no catálogo)');
+
     // depoimentos (sempre a primeira seção depois do banner)
     var deps = lista(r.depoimentos).filter(function (x) { return x && texto(x.video); }), depsPrev = !deps.length && !!r.depoimentos_previstos;
     var depHtml = '';
@@ -269,7 +300,7 @@
       NOME: esc(v.nome), LOGO_SRC: esc(logoSrc), LOGO_ALT: esc(texto(c.alt_logo) || v.nome), RT: saude && texto(r.rt) ? '<p class="rt">RT: ' + esc(r.rt) + '</p>' : '',
       FORM_ATTRS: attrs, TEL: 'tel:+55' + tel, FONE: esc(r.telefone),
       COM_FOTO: usaFotoBanner ? ' com-foto' : '', BANNER_IMG: banner, MOTIVO_HTML: motivoHtml(perfil.motivo, v.nome), SELO: selo, BRILHO: ident.brilhos ? '<span class="brilho" aria-hidden="true"></span>' : '',
-      SERVICO: esc(v.servico), CIDADE: esc(v.cidade), SUB: esc(c.subtitulo), CTA: esc(c.cta), VIDEO: video, PONTOS: pontos,
+      SERVICO: esc(v.servico), CIDADE: esc(v.cidade), SUB: esc(c.subtitulo), CTA: esc(c.cta), VIDEO: video, PERGUNTA: perguntaHtml, PONTOS: pontos,
       DEPOIMENTOS: depHtml, LOGOS_SECAO: logosHtml, SERVICOS: servHtml, FAIXA: faixaHtml, LOCAL: localHtml,
       NOME_RODAPE: esc(texto(v.nome).toUpperCase()), POLITICA_HREF: esc(raizSite + 'politica-de-privacidade/'), ETIQUETA: esc(base + 'win7-etiqueta.webp'),
       DIALOGOS: listaDlg, SCRIPT_FORM: integrado ? '<script src="' + esc(base) + 'win7-form.js"' + (texto(ig.data_token) ? ' data-token="' + esc(ig.data_token) + '"' : '') + ' defer></script>' : ''
@@ -294,6 +325,7 @@
     if (local < 0 || (logos >= 0 && local < logos)) erros.push('Localização fora do lugar (vem por último).');
     if (!opcoes.extras && /<section class="(servicos|paralaxe faixa-img)"/.test(corpo)) erros.push('Seção fora do padrão sem pedido.');
     if (!/<meta name="w7-modelo" content="elegante · /.test(html)) erros.push('Página sem a assinatura do modelo elegante.');
+    if (!/<div class="pergunta" id="pergunta">/.test(corpo) || !/class="pg-mic"/.test(corpo) || !/id="w7-perguntas"/.test(html)) erros.push('Página sem o campo de pergunta com microfone (ADR-011).');
     return { erros: erros };
   }
 

@@ -320,6 +320,30 @@ dialog[open]{display:flex;flex-direction:column}
 .lista-vazia,.dlg-rodape{padding:12px 28px 22px;font-size:14.5px;color:#55555c}
 
 /* ---------- Movimento (nada roda com "reduzir movimento") ---------- */
+/* campo de pergunta (ADR-011): texto + microfone, resposta dentro da página */
+.pergunta{grid-column:1/-1;width:100%;max-width:760px;margin-top:44px;text-align:left}
+[data-hero=editorial] .pergunta{margin-inline:auto}
+.pergunta label{display:block;margin-bottom:10px;font-size:15.5px;color:var(--h-texto)}
+.pg-campo{display:flex;align-items:center;gap:6px;min-height:60px;padding:6px 6px 6px 22px;border-radius:999px;background:#fff;border:1px solid var(--h-linha);box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.pg-campo:focus-within{outline:2px solid var(--h-cidade);outline-offset:3px}
+.pg-campo input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:17px;color:#16181d;outline:0}
+.pg-campo input::placeholder{color:#6b7280}
+.pg-campo button{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:0;cursor:pointer;background:none;color:#3f4651}
+.pg-campo button svg{width:22px;height:22px}
+.pg-campo .pg-enviar{background:var(--marca);color:#fff}
+.pg-campo .pg-mic[aria-pressed=true]{background:#c62828;color:#fff}
+.sem-voz .pg-mic{display:none}
+.pg-sug{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;list-style:none;padding:0}
+.pg-sug button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--h-linha);background:none;color:var(--h-texto);font:inherit;font-size:14.5px;cursor:pointer}
+.pg-resposta{margin-top:16px;padding:22px 24px;border-radius:18px;background:#fff;color:#16181d;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.pg-resposta[hidden]{display:none}
+.pg-resposta .pg-q{font-size:14px;color:#6b7280}
+.pg-resposta .pg-r{margin-top:8px;font-size:17px;line-height:1.55}
+.pg-resposta .pg-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:18px}
+.pg-resposta .cta{animation:none;margin-top:0;min-height:50px;font-size:16px;white-space:normal}
+.pg-resposta .pg-limpar{border:0;background:none;font:inherit;font-size:14.5px;color:#4b5563;text-decoration:underline;cursor:pointer;min-height:44px}
+.pg-resposta .pg-aviso{margin-top:14px;font-size:12.5px;color:#6b7280}
+@media (max-width:640px){.pergunta{margin-top:32px}.pg-campo{padding-left:18px}.pg-campo input{font-size:16px}.pg-resposta{padding:18px}}
 @media (prefers-reduced-motion:no-preference){
   .banner-img{animation:surge 1.8s var(--suave) both}
   .selo{animation:sobe .9s .05s var(--suave) both}
@@ -516,6 +540,7 @@ dialog[open]{display:flex;flex-direction:column}
       <div class="midia">
         {{VIDEO}}
       </div>
+      {{PERGUNTA}}
       {{PONTOS}}
     </div>
   </section>
@@ -653,6 +678,49 @@ dialog[open]{display:flex;flex-direction:column}
   d.querySelectorAll('[data-revela]').forEach(function(el){ vigiar(/^(linha|janela)$/.test(el.getAttribute('data-revela')) ? el.parentElement : el, el); });
   d.querySelectorAll('[data-local]').forEach(function(el){ vigiar(el); });
   window.w7Revela = true;
+})();
+</script>
+<script>
+(function(){
+  /* Campo de pergunta (ADR-011): respostas vêm só do catálogo montado com os dados confirmados do cliente; toda resposta leva ao WhatsApp, menos urgência. */
+  var d = document, caixa = d.getElementById('pergunta'), dados = d.getElementById('w7-perguntas'); if (!caixa || !dados) return;
+  var cat; try { cat = JSON.parse(dados.textContent); } catch (e) { return; }
+  var enviar = caixa.querySelector('.pg-enviar'), campo = caixa.querySelector('input'), mic = caixa.querySelector('.pg-mic'), saida = caixa.querySelector('.pg-resposta');
+  function norm(t){ return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' '); }
+  function achar(q){
+    var n = ' ' + norm(q) + ' ', melhor = null, pontos = 0;
+    cat.itens.forEach(function(it){ var p = 0; it.palavras.forEach(function(w){ if (n.indexOf(' ' + w) >= 0) p += w.length; }); if (it.urgencia && p) p += 1000; if (p > pontos) { pontos = p; melhor = it; } });
+    return melhor || cat.padrao;
+  }
+  function no(tag, cls, txt){ var e = d.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
+  function responder(q){
+    q = String(q || '').trim().slice(0, 240); if (!q) return;
+    var it = achar(q); saida.textContent = '';
+    saida.appendChild(no('p', 'pg-q', 'Você perguntou: ' + q));
+    saida.appendChild(no('p', 'pg-r', it.resposta));
+    var ac = no('div', 'pg-acoes');
+    if (it.urgencia) { var l = no('a', 'cta', 'Ligar 192 (SAMU)'); l.href = 'tel:192'; l.setAttribute('data-evento', 'pergunta_urgencia'); ac.appendChild(l); }
+    else { var b = no('button', 'cta', it.botao || cat.botao); b.type = 'button'; b.setAttribute('data-abre', 'agendar'); b.setAttribute('data-evento', 'pergunta_whatsapp'); b.setAttribute('data-texto-wa', cat.texto + ' Minha dúvida: ' + q); ac.appendChild(b); }
+    var lp = no('button', 'pg-limpar', 'Limpar conversa'); lp.type = 'button'; lp.addEventListener('click', function(){ saida.hidden = true; saida.textContent = ''; campo.value = ''; campo.focus(); }); ac.appendChild(lp);
+    saida.appendChild(ac); saida.appendChild(no('p', 'pg-aviso', cat.aviso));
+    saida.hidden = false; campo.value = ''; campo.placeholder = 'Faça outra pergunta';
+    (window.dataLayer = window.dataLayer || []).push({ event: 'pergunta_ia', lp_template: 'elegante', pergunta_tema: it.id });
+  }
+  enviar.addEventListener('click', function(){ responder(campo.value); });
+  campo.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); responder(campo.value); } });
+  caixa.addEventListener('click', function(e){ var s = e.target.closest('[data-pergunta]'); if (s) responder(s.getAttribute('data-pergunta')); });
+  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) { d.documentElement.classList.add('sem-voz'); return; }
+  var rec = null;
+  mic.addEventListener('click', function(){
+    if (rec) { rec.stop(); return; }
+    rec = new Rec(); rec.lang = 'pt-BR'; rec.interimResults = false; rec.maxAlternatives = 1;
+    mic.setAttribute('aria-pressed', 'true'); campo.placeholder = 'Pode falar, estou ouvindo';
+    rec.onresult = function(ev){ var t = ev.results[0][0].transcript; campo.value = t; responder(t); };
+    rec.onerror = function(){ campo.placeholder = 'Não consegui ouvir. Escreva a sua pergunta'; };
+    rec.onend = function(){ rec = null; mic.setAttribute('aria-pressed', 'false'); };
+    try { rec.start(); } catch (e) { rec = null; mic.setAttribute('aria-pressed', 'false'); }
+  });
 })();
 </script>
 {{SCRIPT_FORM}}

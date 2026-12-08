@@ -263,3 +263,11 @@
   - 375 px sem rolagem lateral;
   - reduced-motion sem animação e sem nada escondido.
 
+## PR-028 · 08/12/2026 · Toda página do robô 3 sai inteligente (ADR-011)
+- **O que entrou:** campo de pergunta com texto e microfone dentro do banner do modelo elegante, resposta na própria página a partir de catálogo de dados confirmados, toda resposta levando ao formulário de WhatsApp; conferência do motor reprova página sem o campo.
+- **Arquivos:** `motor2-execucao/elegante/tema.html`, `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/scripts/teste-robo3.mjs`, `docs/adr/011-toda-pagina-sai-inteligente.md`, `AGENTS.md`, agente de execução e skill `robo3`.
+- **Para voltar:** `git revert` do commit deste PR (o anterior é `778819d`).
+- **Estado verificado neste ponto:**
+  - `npm test`: robô 3 com 74 checagens ok;
+  - cliente de exemplo em 375, 768 e 1440 px sem rolagem lateral e sem erro de console;
+  - pergunta respondida na página e botão abrindo o formulário de WhatsApp.

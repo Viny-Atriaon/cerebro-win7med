@@ -1,9 +1,15 @@
 # ESTADO — Cérebro Win7 Med
-> Atualizado em: 24/11/2026 · Fase atual: páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
+> Atualizado em: 08/12/2026 · Fase atual: toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
 > Teste de validade: uma sessão nova retoma o trabalho lendo SÓ AGENTS.md + este arquivo.
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **Toda página sai inteligente (08/12, ADR-011, decisão do Viny e do Alan):** o modelo elegante agora leva, dentro do banner, o campo de pergunta com texto e microfone, e a resposta aparece na própria página.
+  - **Onde:** bloco `{{PERGUNTA}}` em `motor2-execucao/elegante/tema.html`, catálogo montado em `motor2-execucao/motor/lp-elegante.js` só com dado confirmado da página.
+  - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.
+  - **Conferido:** `npm test` (robô 3 com 74 checagens) e o cliente de exemplo no navegador em 375, 768 e 1440 px: sem rolagem lateral, sem erro de console, resposta na página, botão abrindo o formulário.
+  - **Não feito:** `entregas --padrao` e a LP modelo da reunião seguem sem o campo. IA generativa, voz pelo servidor e painel continuam fora deste repositório. Nenhuma página de cliente foi remontada nem republicada.
+  - PR-028.
 - **Modelo elegante por segmento no robô 3 (24/11, ADR-010, pedido do Viny):** as páginas reais agora saem do modelo elegante, com layout próprio por segmento e o visual da identidade do cliente. O antigo continua em `entregas --padrao`.
   - **Motor e modelo:** `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/elegante/tema.html` e os perfis em `motor2-execucao/elegante/segmentos.json`. Os perfis completos são automotivo, saude-imagem, laboratorio, odontologia, estetica e clinica-medica. Gastronomia ainda é rascunho.
   - **O que cada perfil define:** composição principal única (banner, depoimentos, logos, localização), fonte, tom e motion graphic.
