@@ -312,7 +312,7 @@
   - ponta a ponta local ok.
 
 ## PR-031 · 09/12/2026 · Identidade da logo no processo inicial e assistente sem chamada de emergência
-- **Commits:** `a3bc8da` e `3602d1e` · **Tipo:** novo e corrigido
+- **Commit:** `a3bc8da` (complemento `3602d1e`) · **Tipo:** novo e corrigido
 - **O que entrou:**
   - o motor elegante aplica a identidade lida da logo (banner, letra, grafismo do símbolo e cores) numa lista fechada (ADR-014);
   - o start lê a identidade com o Gemini antes de montar a LP modelo (`POST /api/projetos/<id>/identidade`) e guarda no projeto;
