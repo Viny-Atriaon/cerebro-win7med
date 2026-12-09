@@ -302,6 +302,7 @@
   - a página mostra a mensagem de espera quando o servidor responde 429 ao áudio;
   - 2 checagens novas na regressão da API.
 - **Arquivos:** `start/api/lib/assistente.php`, `motor2-execucao/elegante/tema.html`, `start/testes/teste-api-abuso.mjs`, `ESTADO.md`.
+- **Complemento (commit `b54dd22`):** o botão do cartão de resposta, inclusive o Ligar 192 da urgência, deixou de herdar a animação de entrada do banner. Antes ele ficava invisível por meio segundo a cada resposta.
 - **Para voltar:** `git revert` do commit deste PR (o anterior é o do PR-029) e `npm run publicar:start`.
 - **Estado verificado neste ponto:**
   - `npm test`: Motor 1 ok, robô 3 com 74, API com 134 checagens;

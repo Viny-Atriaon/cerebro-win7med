@@ -41,6 +41,7 @@
   - **Corrigido no caminho:**
     - o limite de áudio por minuto somava as perguntas digitadas, e quem digitava 6 perguntas e depois gravava levava 429; agora o áudio tem contador próprio;
     - a página mostrava "não consegui ouvir" quando o motivo era o limite; agora diz para esperar um minuto.
+    - o botão do cartão de resposta, inclusive o Ligar 192, herdava a animação de entrada do banner e ficava invisível por meio segundo; agora aparece na hora.
   - **Conhecido, não corrigido:**
     - as fontes ainda vêm do Google Fonts (pendência da ADR-010);
     - a Cloudflare injeta o contador dela nas páginas da zona (configuração da zona, decisão do Viny).
