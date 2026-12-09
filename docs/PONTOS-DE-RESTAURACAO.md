@@ -272,3 +272,25 @@
   - `npm test`: robô 3 com 74 checagens ok;
   - cliente de exemplo em 375, 768 e 1440 px sem rolagem lateral e sem erro de console;
   - pergunta respondida na página e botão abrindo o formulário de WhatsApp.
+
+## PR-029 · 09/12/2026 · LP modelo elegante publicada pelo start, com assistente de IA (ADR-012)
+- **Commit:** `ac4bd4a` · **Tipo:** adicionado e modificado
+- **O que entrou:**
+  - LP modelo da reunião no modelo elegante do segmento (modo `modelo` do `lp-elegante.js`);
+  - publicação automática pelo start (`POST /api/projetos/<id>/modelo`);
+  - assistente do Gemini por texto e áudio (`start/api/lib/assistente.php`, rotas abertas `/api/assistente/*`);
+  - logo aparada;
+  - campo de pergunta chamando o servidor, com o catálogo de reserva.
+- **Arquivos:**
+  - `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/elegante/tema.html`, `motor2-execucao/elegante/segmentos.json`;
+  - `motor1-diagnostico/onboarding/apresentacao.js`, `motor1-diagnostico/gerador/gerador.js`, `motor1-diagnostico/gerador/gerador.html`;
+  - `scripts/build.mjs`, `scripts/publicar_start.py`;
+  - `start/api/index.php`, `start/api/lib/assistente.php`, `start/php-dev.ini`, `start/testes/teste-api-abuso.mjs`;
+  - ADR-012, ADR-011 (nota), `AGENTS.md`, `ESTADO.md`.
+- **Para voltar:** `git revert` do commit deste PR (o anterior é o do PR-028) e `npm run publicar:start`. A página modelo do cliente do teste continua no ar até ser apagada da pasta `m/` do site dos modelos.
+- **Estado verificado neste ponto:**
+  - `npm test`: Motor 1 ok, robô 3 com 74, API com 132 checagens;
+  - `audit.sh`: 24 ✅ e 0 ❌;
+  - QA do onboarding ok;
+  - ponta a ponta no navegador: Gerar publicou a página e a apresentação mostrou o link;
+  - assistente no ar por texto e por áudio, com voz, numa página real publicada.

@@ -17,7 +17,7 @@
     - no servidor: texto em 4 a 9 s; áudio transcrito e respondido com voz em cerca de 16 s; preço e sintoma recusados e levados ao WhatsApp.
   - **Cliente real:** a página do cliente do teste foi publicada e testada no ar por texto e por áudio. O link está no projeto dele no start; nome e link ficam fora do git.
   - **Falta:** expirar em 30 dias os modelos publicados pelo start (cron) e ligar a IA nas páginas reais do robô 3.
-  - PR-029.
+  - Commit `ac4bd4a`, PR-029.
 - **Toda página sai inteligente (08/12, ADR-011, decisão do Viny e do Alan):** o modelo elegante agora leva, dentro do banner, o campo de pergunta com texto e microfone, e a resposta aparece na própria página.
   - **Onde:** bloco `{{PERGUNTA}}` em `motor2-execucao/elegante/tema.html`, catálogo montado em `motor2-execucao/motor/lp-elegante.js` só com dado confirmado da página.
   - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.
