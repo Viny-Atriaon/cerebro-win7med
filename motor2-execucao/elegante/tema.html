@@ -806,7 +806,7 @@ dialog[open]{display:flex;flex-direction:column}
             chamar('ouvir', { pagina: ia.pagina, audio: b64, mime: mime, historico: historico }, 45000).then(function(r){
               if (!r.pergunta) { cartao('mensagem de voz', 'Não consegui entender o áudio. Pode repetir ou escrever a sua pergunta?', cat.padrao); return; }
               mostrar(r.pergunta, r);
-            }, function(){ cartao('mensagem de voz', 'Não consegui ouvir o áudio agora. Escreva a sua pergunta ou fale com a equipe pelo WhatsApp.', cat.padrao); });
+            }, function(e){ cartao('mensagem de voz', e && e.message === '429' ? 'Muitas perguntas seguidas. Espere um minuto para mandar outro áudio, escreva a sua pergunta ou fale com a equipe pelo WhatsApp.' : 'Não consegui ouvir o áudio agora. Escreva a sua pergunta ou fale com a equipe pelo WhatsApp.', cat.padrao); });
           };
           leitor.readAsDataURL(blob);
         };

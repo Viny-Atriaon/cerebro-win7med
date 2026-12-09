@@ -156,6 +156,16 @@ try {
   check(norm_.status === 200 ? typeof norm_.j.texto === 'string' : norm_.j?.erro?.codigo === 'IA', 'assistente: pergunta comum vai à IA (sem a chave no teste, responde 503 e a página cai no catálogo)');
   check((await ia('falar', { pagina: tk, fala: 'abc.def' })).status === 403, 'assistente: fala sem a permissão assinada do servidor recusada');
   check((await ia('ouvir', { pagina: tk, audio: 'AAAA', mime: 'text/html' })).status === 400, 'assistente: áudio fora dos formatos aceitos recusado');
+  // limites por visitante: 10 por minuto no total, 6 por minuto de áudio, cada um com seu contador
+  const iaIp = (rota, corpo, ip) => fetch(B + '/api/assistente/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://modelo.win7.ai', 'CF-Connecting-IP': ip }, body: JSON.stringify(corpo) }).then((r) => r.status);
+  const perg = { pagina: tk, pergunta: 'Vocês fazem ressonância?' }, aud = { pagina: tk, audio: 'AAAA', mime: 'audio/webm' };
+  const t1 = []; for (let i = 0; i < 6; i++) t1.push(await iaIp('perguntar', perg, '10.0.0.61'));
+  const audDepois = await iaIp('ouvir', aud, '10.0.0.61');
+  for (let i = 0; i < 3; i++) t1.push(await iaIp('perguntar', perg, '10.0.0.61'));
+  const t11 = await iaIp('perguntar', perg, '10.0.0.61');
+  check(!t1.includes(429) && audDepois !== 429 && t11 === 429, `assistente: áudio continua liberado depois de 6 perguntas digitadas; a 11ª chamada no minuto é recusada (429) · ${t1.join(',')} · áudio ${audDepois} · 11ª ${t11}`);
+  const a1 = []; for (let i = 0; i < 7; i++) a1.push(await iaIp('ouvir', aud, '10.0.0.62'));
+  check(!a1.slice(0, 6).includes(429) && a1[6] === 429, `assistente: o 7º áudio no mesmo minuto é recusado (429) · ${a1.join(',')}`);
   const gv = await req('GET', `projetos/${id}?versoes=1`, { cookie: admin });
   check(gv.j.versoes[0].diagnostico.cliente.cidade === diagA.cliente.cidade, 'com ?versoes=1, a versão anterior vem inteira');
   check(g.j.historico.filter((h) => h.acao === 'onboarding').length === 1 && g.j.historico[0].acao === 'mapeamento gerado', 'histórico agrupa as respostas da mesma sessão numa linha só');

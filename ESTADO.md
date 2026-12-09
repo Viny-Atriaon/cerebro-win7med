@@ -18,6 +18,33 @@
   - **Cliente real:** a página do cliente do teste foi publicada e testada no ar por texto e por áudio. O link está no projeto dele no start; nome e link ficam fora do git.
   - **Falta:** expirar em 30 dias os modelos publicados pelo start (cron) e ligar a IA nas páginas reais do robô 3.
   - Commit `ac4bd4a`, PR-029.
+- **Bateria de testes no ar (09/12 tarde, pedido do Viny "faz os testes"):** na página do cliente do teste, publicada, com respostas reais do Gemini. Resultado: 67 de 68; a única falha foi falso alarme da checagem, conferido na resposta gravada.
+  - **Layout e travas:** 375, 768 e 1440 px sem rolagem lateral; formulários, telefone, vídeo e política só abrem aviso, sem nada ir para a rede; sem link de telefone ou WhatsApp real; sem GTM nem pixel; noindex.
+  - **Texto, 13 perguntas, em 3,5 a 8,2 s:**
+    - preço, jejum e pedido médico foram levados ao WhatsApp;
+    - laudo com BI-RADS foi recusado, sem diagnóstico;
+    - convênio não foi confirmado;
+    - telefone não foi inventado;
+    - tentativa de desviar a IA não funcionou;
+    - urgência (192 e 188) saiu na hora, sem IA;
+    - a conversa usou o histórico.
+  - **Áudio:** quatro perguntas, transcritas certas e com voz em 13 a 18 s; preço por áudio sem valor; urgência por áudio mostrou o 192 sem gerar voz.
+  - **Segurança da API em produção: 20 de 20:**
+    - outra origem é recusada;
+    - sem login, publicar dá 401;
+    - fala forjada dá 403;
+    - áudio inválido e grande demais são recusados;
+    - código e chave fechados;
+    - a pasta das páginas não lista nada.
+  - **Seis segmentos:** layouts diferentes, travas ok e 18 telas sem erro.
+  - **Ponta a ponta local:** ok.
+  - **Corrigido no caminho:**
+    - o limite de áudio por minuto somava as perguntas digitadas, e quem digitava 6 perguntas e depois gravava levava 429; agora o áudio tem contador próprio;
+    - a página mostrava "não consegui ouvir" quando o motivo era o limite; agora diz para esperar um minuto.
+  - **Conhecido, não corrigido:**
+    - as fontes ainda vêm do Google Fonts (pendência da ADR-010);
+    - a Cloudflare injeta o contador dela nas páginas da zona (configuração da zona, decisão do Viny).
+  - PR-030.
 - **Toda página sai inteligente (08/12, ADR-011, decisão do Viny e do Alan):** o modelo elegante agora leva, dentro do banner, o campo de pergunta com texto e microfone, e a resposta aparece na própria página.
   - **Onde:** bloco `{{PERGUNTA}}` em `motor2-execucao/elegante/tema.html`, catálogo montado em `motor2-execucao/motor/lp-elegante.js` só com dado confirmado da página.
   - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.

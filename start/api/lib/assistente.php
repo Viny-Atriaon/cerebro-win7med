@@ -246,7 +246,8 @@ function ia_falar(string $texto): string {
 /** Limites: por visitante (minuto e hora), por página no dia e da casa toda no dia. */
 function ia_limites(string $pagina, bool $voz): void {
     $ip = hash('sha256', ip_visitante());
-    if (!cabe('ia-min:' . $ip, $voz ? 6 : 10, 60000) || !cabe('ia-hora:' . $ip, 60, 3600000)) erro(429, 'LIMITE', 'Muitas perguntas seguidas. Fale com a equipe pelo WhatsApp.');
+    // voz tem contador próprio: quem digitou algumas perguntas ainda pode mandar áudio no mesmo minuto
+    if (!cabe('ia-min:' . $ip, 10, 60000) || ($voz && !cabe('ia-voz-min:' . $ip, 6, 60000)) || !cabe('ia-hora:' . $ip, 60, 3600000)) erro(429, 'LIMITE', 'Muitas perguntas seguidas. Espere um minuto ou fale com a equipe pelo WhatsApp.');
     $dia = date('Y-m-d');
     $cont = com_trava(function () use ($pagina, $dia, $voz) {
         $c = ler_json('estado/assistente-uso.json', []);
