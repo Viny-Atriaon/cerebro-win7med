@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { subirInstancia, comandoPhp } from './instancia.mjs';
 import { abrirCopia, conferirCopia } from './restaurar-copia.mjs';
+import { pathToFileURL } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 let falhas = 0, total = 0;
@@ -18,6 +19,20 @@ const diagA = { ...exemplo, cliente: { ...exemplo.cliente, nome: 'Clínica Teste
 const diagB = { ...exemplo, cliente: { ...exemplo.cliente, nome: 'Outra Clínica de Teste' } };
 const respostas = (texto) => ({ schema: 'w7-onboarding-respostas', versao: 1, atualizado_em: new Date().toISOString(), cliente: { slug: 'clinica-teste-salvamento' }, observacoes: texto });
 const mapa = { schema: 'w7-mapa-onboarding', versao: 1, cliente: { nome: 'Clínica Teste Salvamento' } };
+
+// LP modelo elegante com o assistente (ADR-012), montada como o Gerador monta no navegador
+const { carregarLp, caminhoWa } = await import(pathToFileURL(path.join(RAIZ, 'motor1-diagnostico', 'scripts', 'cliente.mjs')).href);
+const { L: LpM } = await carregarLp();
+await import(pathToFileURL(path.join(RAIZ, 'motor2-execucao', 'motor', 'lp-elegante.js')).href);
+const LE = globalThis.LpEleganteW7;
+const perfisEl = JSON.parse(fs.readFileSync(path.join(RAIZ, 'motor2-execucao', 'elegante', 'segmentos.json'), 'utf8')).perfis;
+function modeloElegante(diag) {
+  const seg = LE.segmentoDoDiagnostico(diag, perfisEl);
+  const d = LE.dadosDoDiagnostico(diag, { L: LpM, perfil: seg.perfil });
+  const r = LE.montar(d, { modo: 'modelo', modelo: fs.readFileSync(path.join(RAIZ, 'motor2-execucao', 'elegante', 'tema.html'), 'utf8'), wa: caminhoWa(), base: '../../base/', perfil: seg.perfil, segmento: seg.chave,
+    composicao: LE.escolherComposicao(seg.chave, seg.perfil, d.v.nome, null, null, null), ia: { url: 'https://start.win7.ai/api/assistente', pagina: '__W7PAGINA__' } });
+  return { html: r.html, contexto: LE.contextoAssistente(d, { modo: 'modelo', perfil: seg.perfil }), segmento: seg.chave };
+}
 
 const inst = await subirInstancia();
 const B = inst.base;
@@ -105,6 +120,42 @@ try {
   const g = await req('GET', `projetos/${id}`, { cookie: admin });
   check(g.j.onboarding.respostas.observacoes === 'segunda' && g.j.mapa.dados.schema === 'w7-mapa-onboarding' && g.j.logo === logo, 'projeto reaberto com o diagnóstico, a logo, a última resposta e o mapeamento');
   check(g.j.versoes.length === 1 && !('diagnostico' in g.j.versoes[0]) && g.j.versoes[0].quem === 'Admin Teste', 'versão anterior do diagnóstico guardada (só o resumo, sem ?versoes=1)');
+  // ---------------------------------------------------------------- LP modelo elegante e assistente de IA (ADR-012)
+  const mod = modeloElegante(diagA);
+  check(mod.html && LpM.conferir(mod.html).erros.length === 0 && mod.html.includes('__W7PAGINA__'), 'modelo elegante montado como no Gerador passa nas travas do modelo e leva o marcador da página');
+  const semCfg = await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: mod });
+  check(semCfg.j?.erro?.codigo === 'MODELO', 'sem config.json no servidor, a publicação do modelo avisa (não grava nada)');
+  const siteModelos = path.join(inst.dados, 'site-modelos');
+  fs.mkdirSync(siteModelos);
+  fs.writeFileSync(path.join(inst.dados, 'config.json'), JSON.stringify({ modelo_raiz: siteModelos, modelo_url: 'https://modelo.win7.ai' }));
+  check((await req('POST', `projetos/${id}/modelo`, { corpo: mod })).status === 401, 'publicar modelo sem sessão recusado');
+  check((await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: mod, origem: 'https://atacante.exemplo' })).status === 403, 'publicar modelo de outra origem recusado');
+  check((await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: { ...mod, html: mod.html.replace('class="faixa-modelo"', 'class="x"') } })).j?.erro?.codigo === 'MODELO', 'modelo sem a faixa de aprovação recusado');
+  check((await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: { ...mod, html: mod.html.replace('</body>', '<a href="https://wa.me/5561999999999">x</a></body>') } })).j?.erro?.codigo === 'MODELO', 'modelo com WhatsApp clicável recusado');
+  check((await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: { ...mod, html: mod.html.replace('</body>', '<img src="https://rastreio.exemplo/p.gif"></body>') } })).j?.erro?.codigo === 'MODELO', 'modelo com mídia de fora recusado');
+  const pm = await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: mod });
+  const tk = (/\/m\/([a-z0-9]{12})\/$/.exec(pm.j?.url || '') || [])[1];
+  const arqModelo = tk ? path.join(siteModelos, 'm', tk, 'index.html') : '';
+  check(pm.status === 200 && !!tk && fs.existsSync(arqModelo), 'modelo publicado na pasta do site dos modelos, em /m/<12 letras>/');
+  const publicado = arqModelo ? fs.readFileSync(arqModelo, 'utf8') : '';
+  check(!publicado.includes('__W7PAGINA__') && publicado.includes('"pagina":"' + tk + '"'), 'o marcador vira o endereço da página: o campo de pergunta chama o assistente desta página');
+  const ctxIa = tk ? JSON.parse(fs.readFileSync(path.join(inst.dados, 'assistente', tk + '.json'), 'utf8')) : {};
+  check(ctxIa.projeto === id && ctxIa.contexto.modo === 'modelo' && ctxIa.contexto.nome === diagA.cliente.nome && !('telefone' in ctxIa.contexto && ctxIa.contexto.telefone), 'contexto do assistente guardado fora da pasta pública, em modo modelo e sem telefone');
+  const pm2 = await req('POST', `projetos/${id}/modelo`, { cookie: admin, corpo: mod });
+  const gm = await req('GET', `projetos/${id}`, { cookie: admin });
+  check(pm2.j.url === pm.j.url && gm.j.lp_modelo.url === pm.j.url && gm.j.lp_modelo.modelo === 'elegante' && gm.j.historico[0].acao === 'página modelo publicada', 'publicar de novo mantém o mesmo endereço; o projeto guarda o link e o histórico');
+  check((await req('GET', 'projetos', { cookie: admin })).j.projetos.find((x) => x.id === id).modelo === pm.j.url, 'a lista de projetos mostra o link do modelo publicado');
+  const ia = (rota, corpo, origem = 'https://modelo.win7.ai') => fetch(B + '/api/assistente/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origem }, body: JSON.stringify(corpo) }).then(async (r) => ({ status: r.status, j: await r.json().catch(() => null), cab: r.headers }));
+  const pre = await fetch(B + '/api/assistente/perguntar', { method: 'OPTIONS', headers: { Origin: 'https://modelo.win7.ai', 'Access-Control-Request-Method': 'POST' } });
+  check(pre.status === 204 && pre.headers.get('access-control-allow-origin') === 'https://modelo.win7.ai', 'assistente: o navegador da página dos modelos é liberado (CORS só para as páginas da Win7)');
+  check((await ia('perguntar', { pagina: tk, pergunta: 'oi' }, 'https://atacante.exemplo')).status === 403, 'assistente: outra origem recusada');
+  check((await ia('perguntar', { pagina: 'naoexiste00', pergunta: 'oi' })).status === 404, 'assistente: página sem contexto recusada');
+  const urg = await ia('perguntar', { pagina: tk, pergunta: 'Estou com falta de ar e dor no peito' });
+  check(urg.status === 200 && urg.j.tipo === 'urgencia' && /192/.test(urg.j.texto), 'assistente: urgência responde na hora com o 192, sem passar pela IA');
+  const norm_ = await ia('perguntar', { pagina: tk, pergunta: 'Vocês fazem ressonância?' });
+  check(norm_.status === 200 ? typeof norm_.j.texto === 'string' : norm_.j?.erro?.codigo === 'IA', 'assistente: pergunta comum vai à IA (sem a chave no teste, responde 503 e a página cai no catálogo)');
+  check((await ia('falar', { pagina: tk, fala: 'abc.def' })).status === 403, 'assistente: fala sem a permissão assinada do servidor recusada');
+  check((await ia('ouvir', { pagina: tk, audio: 'AAAA', mime: 'text/html' })).status === 400, 'assistente: áudio fora dos formatos aceitos recusado');
   const gv = await req('GET', `projetos/${id}?versoes=1`, { cookie: admin });
   check(gv.j.versoes[0].diagnostico.cliente.cidade === diagA.cliente.cidade, 'com ?versoes=1, a versão anterior vem inteira');
   check(g.j.historico.filter((h) => h.acao === 'onboarding').length === 1 && g.j.historico[0].acao === 'mapeamento gerado', 'histórico agrupa as respostas da mesma sessão numa linha só');

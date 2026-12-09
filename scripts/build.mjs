@@ -40,6 +40,8 @@ export async function montarGerador(opcoes = {}) {
     start: !!opcoes.start,
     // LP modelo montada no próprio navegador quando o bloco chega sem lp_modelo.url (logo e cores do cliente na hora)
     lp: { modelo: ler(path.join(M1, 'lp-modelo', 'modelo.html')), wa: ler(path.join(M1, 'lp-modelo', 'icone-whatsapp.txt')).trim(), base: 'https://modelo.win7.ai/base/' },
+    // LP modelo elegante por segmento (ADR-012): o tema e os perfis do robô 3; no start, o campo de pergunta fala com o assistente de IA
+    lpElegante: { tema: ler(path.join(RAIZ, 'motor2-execucao', 'elegante', 'tema.html')), perfis: JSON.parse(ler(path.join(RAIZ, 'motor2-execucao', 'elegante', 'segmentos.json'))).perfis, ia: opcoes.start ? 'https://start.win7.ai/api/assistente' : '' },
   }).replace(/\{\{/g, '{' + String.fromCharCode(92) + 'u007b').replace(/</g, String.fromCharCode(92) + 'u003c') + ';';  // o modelo da LP tem marcadores {{X}} e tags: escapados para as conferências do Gerador não confundirem
   let html = ler(path.join(M1, 'gerador', 'gerador.html'));
   html = trocar(html, '/*{{FONTES}}*/', fontes);
@@ -52,6 +54,7 @@ export async function montarGerador(opcoes = {}) {
   html = trocar(html, '{{LINK_ROBO3}}', LINKS.robo3);
   html = trocar(html, '/*{{MOTOR}}*/', seguroScript(ler(path.join(M1, 'motor', 'motor-diagnostico.js'))));
   html = trocar(html, '/*{{LP_MODELO}}*/', seguroScript(ler(path.join(M1, 'lp-modelo', 'lp-modelo.js'))).replace(/\{\{/g, '{' + String.fromCharCode(92) + 'u007b').replace(/<script/g, '<' + String.fromCharCode(92) + 'u0073cript'));
+  html = trocar(html, '/*{{LP_ELEGANTE}}*/', seguroScript(ler(path.join(RAIZ, 'motor2-execucao', 'motor', 'lp-elegante.js'))).replace(/\{\{/g, '{' + String.fromCharCode(92) + 'u007b').replace(/<script/g, '<' + String.fromCharCode(92) + 'u0073cript'));
   html = trocar(html, '/*{{ONBOARDING}}*/', seguroScript(ler(path.join(M1, 'onboarding', 'onboarding.js'))));
   html = trocar(html, '/*{{APRESENTACAO}}*/', seguroScript(ler(path.join(M1, 'onboarding', 'apresentacao.js'))));
   html = trocar(html, '/*{{DADOS}}*/', seguroScript(dados));
@@ -142,7 +145,7 @@ const HTACCESS_START = [
 /** A API do start vai junto do build, igual à fonte (start/api): o publicador envia o que está em dist/start. */
 function copiarApi(st) {
   const saida = [];
-  for (const rel of ['index.php', 'lib/base.php', 'lib/copia.php', 'lib/cron.php']) {
+  for (const rel of ['index.php', 'lib/base.php', 'lib/assistente.php', 'lib/copia.php', 'lib/cron.php']) {
     const destino = path.join(st, 'api', rel);
     fs.mkdirSync(path.dirname(destino), { recursive: true });
     fs.copyFileSync(path.join(RAIZ, 'start', 'api', rel), destino);

@@ -135,7 +135,8 @@
         "depoimentos": "Depoimentos de clientes",
         "logos": "Marcas que atendemos",
         "local": "Onde estamos"
-      }
+      },
+      "cta_modelo": "Pedir orçamento"
     },
     "saude-imagem": {
       "nome": "Saúde: exames de imagem (ressonância, tomografia, ultrassom, raio-x)",
@@ -201,7 +202,8 @@
         "depoimentos": "Depoimentos de pacientes",
         "logos": "Convênios aceitos",
         "local": "Localização"
-      }
+      },
+      "cta_modelo": "Agendar exame"
     },
     "laboratorio": {
       "nome": "Saúde: laboratório de análises clínicas e toxicológico",
@@ -270,7 +272,8 @@
         "depoimentos": "Depoimentos de pacientes",
         "logos": "Convênios aceitos",
         "local": "Localização"
-      }
+      },
+      "cta_modelo": "Agendar exame"
     },
     "odontologia": {
       "nome": "Odontologia (implante, lentes, ortodontia, urgência)",
@@ -343,7 +346,8 @@
         "depoimentos": "Depoimentos de pacientes",
         "logos": "Convênios aceitos",
         "local": "Onde estamos"
-      }
+      },
+      "cta_modelo": "Agendar avaliação"
     },
     "estetica": {
       "nome": "Estética, spa e dermatologia",
@@ -414,7 +418,8 @@
         "depoimentos": "Depoimentos de clientes",
         "logos": "Parceiros",
         "local": "Onde estamos"
-      }
+      },
+      "cta_modelo": "Agendar avaliação"
     },
     "clinica-medica": {
       "nome": "Saúde: consultórios e clínicas de especialidade (gineco, procto, otorrino, audiologia, oftalmo, pediatria)",
@@ -485,7 +490,8 @@
         "depoimentos": "Depoimentos de pacientes",
         "logos": "Convênios aceitos",
         "local": "Localização"
-      }
+      },
+      "cta_modelo": "Agendar consulta"
     },
     "gastronomia": {
       "nome": "Gastronomia e eventos (rascunho)",

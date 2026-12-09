@@ -190,6 +190,31 @@
    * LP modelo montada aqui mesmo quando o bloco não traz lp_modelo.url (colado direto no Gerador):
    * logo do passo 3, cores do bloco ou tiradas da logo, mídia base da Win7 no site dos modelos. Nada é enviado a servidor.
    */
+  /**
+   * LP modelo elegante por segmento (ADR-012): o mesmo motor das páginas reais do robô 3 (lp-elegante.js), em modo modelo.
+   * publicar = true: versão para o site dos modelos (mídia pelo caminho relativo e o assistente de IA ligado, ADR-011).
+   */
+  function montarElegante(diag, logo, coresLogo, publicar) {
+    var E = window.LpEleganteW7, L = window.LpModeloW7, W = window.W7 || {}, el = W.lpElegante, lp = W.lp;
+    if (!E || !L || !el || !el.tema || !el.perfis || !lp) return null;
+    var lm = diag.lp_modelo || {}, cores = lm.cores || null;
+    if (!cores && coresLogo && coresLogo.length) cores = L.paletaDaLogo(coresLogo, (diag.restricoes || {}).cores_vetadas || []);
+    var seg = E.segmentoDoDiagnostico(diag, el.perfis);
+    if (seg.erro) {
+      // segmento sem perfil: saúde vai para o perfil de clínica; fora da saúde, fica o modelo anterior
+      var reserva = (diag.cliente || {}).setor === 'geral' ? '' : 'clinica-medica';
+      if (!reserva || !el.perfis[reserva] || el.perfis[reserva].rascunho) return null;
+      seg = { chave: reserva, perfil: el.perfis[reserva] };
+    }
+    try {
+      var d = E.dadosDoDiagnostico(diag, { L: L, logoSrc: logo || '', cores: cores, servico: lm.servico, perfil: seg.perfil });
+      var comp = E.escolherComposicao(seg.chave, seg.perfil, d.v.nome, null, null, null);
+      var r = E.montar(d, { modo: 'modelo', modelo: el.tema, wa: lp.wa, base: publicar ? '../../base/' : lp.base, perfil: seg.perfil, segmento: seg.chave, composicao: comp,
+        ia: publicar && el.ia ? { url: el.ia, pagina: '__W7PAGINA__' } : null });
+      if (!r.html || (publicar && L.conferir(r.html).erros.length)) return null;
+      return { html: r.html, segmento: seg.chave, contexto: E.contextoAssistente(d, { modo: 'modelo', perfil: seg.perfil }) };
+    } catch (e) { return null; }
+  }
   function modeloLocal(nb) {
     var L = window.LpModeloW7, lp = (window.W7 || {}).lp;
     if (!L || !lp || !lp.modelo) return '';
@@ -197,6 +222,8 @@
     if (!cores && st.coresLogo && st.coresLogo.length) cores = L.paletaDaLogo(st.coresLogo, (st.diag.restricoes || {}).cores_vetadas || []);
     var chave = [nb, st.logoCliente.length, JSON.stringify(cores)].join('|');
     if (st.lpLocal && st.lpLocal.chave === chave) return st.lpLocal.html;
+    var el = montarElegante(st.diag, st.logoModelo || st.logoCliente, st.coresLogo, false);
+    if (el) { st.lpLocal = { chave: chave, html: el.html, elegante: true }; return el.html; }
     try {
       var v = L.variaveis(st.diag, { logo: st.logoCliente ? 'logo.png' : '', cores: cores, base: nb });
       var r = L.montar(v, { modelo: lp.modelo, base: lp.base, midia: {}, wa: lp.wa });
@@ -205,6 +232,35 @@
       st.lpLocal = { chave: chave, html: html };
       return html;
     } catch (e) { return ''; }
+  }
+  /**
+   * Logo sem a margem em volta (ADR-012): logo quadrada com muito branco fica minúscula no topo da página.
+   * Fundo transparente: apara pela transparência. Fundo branco: apara o branco. Fundo de cor: fica como veio.
+   */
+  function apararLogo(uri, pronto) {
+    if (!uri) { pronto(''); return; }
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        var cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+        var px = cx.getImageData(0, 0, w, h).data, transp = px[3] < 24, branco = !transp && px[0] > 238 && px[1] > 238 && px[2] > 238;
+        if (!transp && !branco) { pronto(uri); return; }
+        var x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+          var i = (y * w + x) * 4, tinta = transp ? px[i + 3] > 24 : (px[i + 3] > 24 && !(px[i] > 238 && px[i + 1] > 238 && px[i + 2] > 238));
+          if (tinta) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        }
+        if (x1 < 0) { pronto(uri); return; }
+        var m = Math.round(Math.max(x1 - x0, y1 - y0) * 0.04), ax = Math.max(0, x0 - m), ay = Math.max(0, y0 - m), aw = Math.min(w, x1 + m + 1) - ax, ah = Math.min(h, y1 + m + 1) - ay;
+        if (aw * ah > w * h * 0.8) { pronto(uri); return; }
+        var c2 = document.createElement('canvas'); c2.width = aw; c2.height = ah;
+        c2.getContext('2d').drawImage(cv, ax, ay, aw, ah, 0, 0, aw, ah);
+        pronto(c2.toDataURL('image/png'));
+      } catch (e) { pronto(uri); }
+    };
+    img.onerror = function () { pronto(uri); };
+    img.src = uri;
   }
   /** Cores principais da logo (canvas): a mesma regra do cores_logo.py, para o modelo sair com a identidade do cliente. */
   function lerCoresLogo(uri, pronto) {
@@ -223,17 +279,19 @@
   }
   function htmlModeloAtual() { return modeloLocal(st.r.lp_base || 1); }
   R.pagina = function (s) {
-    var u = M.urlModelo(st.diag), nb = st.r.lp_base || 1, local = u ? '' : htmlModeloAtual(), tem = !!(u || local), v = vocab(), c = st.diag.cliente || {}, ip = iPrincipal(), sv = st.r.servicos[ip] || { nome: v.servico, confirmado: false };
+    var u = st.urlPub || M.urlModelo(st.diag), nb = st.r.lp_base || 1, local = u ? '' : htmlModeloAtual(), tem = !!(u || local), v = vocab(), c = st.diag.cliente || {}, ip = iPrincipal(), sv = st.r.servicos[ip] || { nome: v.servico, confirmado: false };
+    // modelo elegante (ADR-012): o fundo do banner vem do segmento, sem os botões de base do modelo anterior
+    var elegante = !!st.urlPub || (!u && !!(st.lpLocal && st.lpLocal.elegante));
     var conv = v.setor === 'saude' ? 'convênios' : 'parceiros';
     var frente = ((st.diag.verba || {}).frentes || []).filter(function (f) { return M.chaveCidade(f.frente) === M.chaveCidade(sv.nome); })[0];
     var esquerda = '<p class="dk-lead">Recomendamos começar pela página de <strong>' + esc(sv.nome) + ' em ' + esc(c.cidade || '') + '</strong>' + (frente && frente.motivo ? ': ' + md(frente.motivo) : '.') + '</p>' +
-      '<div class="dk-cartao"><h3>O que a página já traz</h3><ul class="dk-lista"><li>Logo, ' + v.servico + ' e cidade no título, igual à busca do ' + v.cliente_final + '</li><li>WhatsApp no topo, no botão e na barra fixa</li><li>Lugar do vídeo, dos ' + conv + ' e dos depoimentos</li></ul></div>' +
+      '<div class="dk-cartao"><h3>O que a página já traz</h3><ul class="dk-lista"><li>Logo, ' + v.servico + ' e cidade no título, igual à busca do ' + v.cliente_final + '</li><li>WhatsApp no topo, no botão e na barra fixa</li>' + (elegante ? '<li>Campo de pergunta com assistente de IA, por texto ou áudio</li><li>Layout e motion do segmento, com as cores da logo</li>' : '') + '<li>Lugar do vídeo, dos ' + conv + ' e dos depoimentos</li></ul></div>' +
       '<div class="dk-cartao dk-sec"><h3>O que vem ' + v.da_empresa + '</h3><ul class="dk-lista op"><li>Vídeo de apresentação (ou roteiro, ou IA)</li><li>Lista de ' + (v.setor === 'saude' ? 'convênios' : 'parceiros e formas de pagamento') + '</li><li>Depoimentos em vídeo</li></ul></div>' +
       cartaoDominio() +
       '<div class="dk-gerado"><button type="button" class="dk-btn' + (sv.confirmado ? '' : ' primario') + ' dk-grande" data-acao="confirmar-principal" aria-pressed="' + !!sv.confirmado + '">' + (sv.confirmado ? 'Página principal confirmada' : 'Confirmar como página principal') + '</button>' +
-      (u ? '<a class="dk-btn dk-grande" data-modelo-link href="' + esc(u + '#base' + nb) + '" target="_blank" rel="noopener">Abrir o modelo em tela cheia</a>' : local ? '<button type="button" class="dk-btn dk-grande" data-acao="modelo-tela-cheia">Abrir o modelo em tela cheia</button>' : '') + '</div>' + (tem ? '<div class="dk-bases-cel">' + basesHtml() + '</div>' : '');
-    var bases = tem ? basesHtml() : '';
-    var quadro = u ? '<iframe src="' + esc(u + '#base' + nb) + '" title="Modelo da página de ' + esc(sv.nome) + '" loading="lazy"></iframe>' : '<iframe data-local title="Modelo da página de ' + esc(sv.nome) + '" srcdoc="' + esc(local) + '"></iframe>';
+      (u ? '<a class="dk-btn dk-grande" data-modelo-link href="' + esc(elegante ? u : u + '#base' + nb) + '" target="_blank" rel="noopener">Abrir o modelo em tela cheia</a>' : local ? '<button type="button" class="dk-btn dk-grande" data-acao="modelo-tela-cheia">Abrir o modelo em tela cheia</button>' : '') + '</div>' + (tem && !elegante ? '<div class="dk-bases-cel">' + basesHtml() + '</div>' : '');
+    var bases = tem && !elegante ? basesHtml() : '';
+    var quadro = u ? '<iframe src="' + esc(elegante ? u : u + '#base' + nb) + '" title="Modelo da página de ' + esc(sv.nome) + '" loading="lazy"></iframe>' : '<iframe data-local title="Modelo da página de ' + esc(sv.nome) + '" srcdoc="' + esc(local) + '"></iframe>';
     var direita = tem ? '<div class="dk-celular">' + quadro + '</div>' + bases + '<p class="dk-legenda">Modelo para aprovação: vídeo, ' + conv + ' e depoimentos são exemplos.</p>' : '';
     return cabec(s) + '<div class="dk-recomenda' + (tem ? '' : ' sem-modelo') + '"><div>' + esquerda + '</div>' + (direita ? '<div class="dk-recomenda-modelo">' + direita + '</div>' : '') + '</div>';
   };
@@ -637,10 +695,10 @@
     abrir: function (diag, opcoes) {
       opcoes = opcoes || {};
       if (!st.el) st.el = montar();
-      st.diag = diag; st.ativos = opcoes.ativos || {}; st.cssLaudo = opcoes.cssLaudo || ''; st.logoCliente = opcoes.logoCliente || ''; st.mapa = null; st.lpLocal = null; st.coresLogo = [];
+      st.diag = diag; st.ativos = opcoes.ativos || {}; st.cssLaudo = opcoes.cssLaudo || ''; st.logoCliente = opcoes.logoCliente || ''; st.mapa = null; st.lpLocal = null; st.coresLogo = []; st.logoModelo = '';
       st.slides = O.slidesPara(diag); st.chave = 'w7-onb-' + M.slug((diag.cliente || {}).nome);
       clearTimeout(st.tSistema); st.tSistema = null; st.enviando = false; st.denovo = false;
-      st.sistema = opcoes.sistema || null;
+      st.sistema = opcoes.sistema || null; st.urlPub = opcoes.urlModelo || '';
       var salvo = null; try { salvo = JSON.parse(localStorage.getItem(st.chave) || 'null'); } catch (e) { salvo = null; }
       var local = salvo && salvo.respostas && salvo.respostas.schema === O.RESPOSTAS_SCHEMA ? salvo.respostas : null;
       var doSistema = st.sistema && st.sistema.respostas && st.sistema.respostas.schema === O.RESPOSTAS_SCHEMA ? st.sistema.respostas : null;
@@ -656,15 +714,30 @@
       rotuloSalvo(st.sistema && doSistema ? 'Salvo no sistema' : '', false);
       st.el.querySelector('[data-acao="salvar-agora"]').hidden = !st.sistema;
       if (st.sistema && escolhida && escolhida === local) enviarAoSistema(true);
-      if (!M.urlModelo(diag)) {
+      if (!st.urlPub && !M.urlModelo(diag)) {
         // sem link publicado: o modelo é montado aqui, com a logo e as cores do cliente
         var semCores = !(diag.lp_modelo && diag.lp_modelo.cores);
         if (st.logoCliente && semCores) lerCoresLogo(st.logoCliente, function (cs) { st.coresLogo = cs; st.lpLocal = null; if (!st.el.hidden) desenhar(true); });
-        if (!st.logoCliente) toast('Sem a logo do cliente: a página modelo sai com a logo da Win7. Envie a logo no passo 3 do Gerador.');
-        else if (recuperou) toast(avisoRecuperou(origem));
+        if (st.logoCliente) apararLogo(st.logoCliente, function (l) { if (l && l !== st.logoCliente) { st.logoModelo = l; st.lpLocal = null; if (!st.el.hidden) desenhar(true); } });
+        var semLogo = st.logoCliente ? '' : 'Sem a logo do cliente: a página modelo sai com o nome no lugar da logo. Envie a logo no passo 3 do Gerador.';
+        if (recuperou) toast(avisoRecuperou(origem) + (semLogo ? ' ' + semLogo : ''));
+        else if (semLogo) toast(semLogo);
       }
       else if (recuperou) toast(avisoRecuperou(origem));
     },
-    fechar: fechar
+    fechar: fechar,
+    /** Modelo elegante pronto para publicar (start.win7.ai, ADR-012): lê as cores da logo antes, se faltarem. */
+    prepararModelo: function (diag, logo) {
+      return new Promise(function (pronto) {
+        var montar_ = function (cs) { apararLogo(logo || '', function (l) { pronto(montarElegante(diag, l || logo || '', cs || [], true)); }); };
+        if (logo && !(diag.lp_modelo && diag.lp_modelo.cores)) lerCoresLogo(logo, montar_); else montar_([]);
+      });
+    },
+    /** O modelo publicado chegou (o Gerador publica em segundo plano): a tela da página passa a mostrar o link no ar. */
+    definirModelo: function (url) {
+      if (!url || st.urlPub === url) return;
+      st.urlPub = url;
+      if (st.el && !st.el.hidden && st.slides && st.slides[st.i] && st.slides[st.i].id === 'pagina') desenhar(true);
+    }
   };
 })();

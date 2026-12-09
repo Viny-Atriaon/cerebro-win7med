@@ -34,7 +34,7 @@ from publicar_pagina import garantir_addon, mkdir, pegar  # noqa: E402
 
 DOMINIO = "start.win7.ai"
 PASTA_DADOS = "start-cerebro-dados"  # na pasta da conta, fora da pasta pública do domínio
-PERMITIDO = {"index.html", "analise.html", "robo3.html", "robots.txt", ".htaccess", "api/index.php", "api/lib/base.php", "api/lib/copia.php", "api/lib/cron.php"}
+PERMITIDO = {"index.html", "analise.html", "robo3.html", "robots.txt", ".htaccess", "api/index.php", "api/lib/base.php", "api/lib/assistente.php", "api/lib/copia.php", "api/lib/cron.php"}
 PHP_CLI = "/opt/cpanel/ea-php83/root/usr/bin/php"  # o PHP da linha de comando do cPanel (EasyApache), o mesmo do GoogleX
 CHAVE_LOCAL = RAIZ / ".segredos" / "start-copia.env"
 
@@ -69,6 +69,43 @@ def garantir_chave_copia():
             sys.exit(f"Falha ao enviar a chave da cópia: {erros}")
     cpanel.api2("Fileman", "fileop", op="chmod", metadata="0600", sourcefiles=f"{cpanel.HOME}/{PASTA_DADOS}/chave-copia.txt")
     print("🔑 chave da cópia do dia enviada ao servidor (0600, fora da pasta pública)")
+
+
+def garantir_config_modelo():
+    """ADR-012: o start publica a LP modelo direto na pasta do modelo.win7.ai (mesma conta). O caminho sai do servidor, nunca do git."""
+    cfg = {"modelo_raiz": f"{cpanel.HOME}/modelo.win7.ai", "modelo_url": "https://modelo.win7.ai"}
+    with tempfile.TemporaryDirectory() as tmp:
+        arq = Path(tmp) / "config.json"
+        arq.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+        ok, erros = cpanel.enviar(arq, PASTA_DADOS)
+        if not ok:
+            sys.exit(f"Falha ao enviar a configuração do modelo: {erros}")
+    cpanel.api2("Fileman", "fileop", op="chmod", metadata="0600", sourcefiles=f"{cpanel.HOME}/{PASTA_DADOS}/config.json")
+    print("⚙️  publicação do modelo ligada (config.json)")
+
+
+def garantir_chave_ia():
+    """ADR-012: a chave do Gemini do assistente das páginas. Se faltar, copia a da Lis (LAC), de servidor para servidor, sem imprimir."""
+    r = cpanel.uapi("Fileman", "list_files", dir=f"{cpanel.HOME}/{PASTA_DADOS}", show_hidden=1)
+    if "segredos-ia.json" in {f["file"] for f in (r.get("data") or [])}:
+        print("🔑 chave do assistente de IA: já está no servidor")
+        return
+    lac = cpanel.uapi("Fileman", "get_file_content", dir=f"{cpanel.HOME}/lac-lis-dados", file="segredos.json")
+    try:
+        chave = json.loads((lac.get("data") or {}).get("content") or "{}").get("geminiChave", "")
+    except ValueError:
+        chave = ""
+    if not chave:
+        print("⚠️  sem a chave do Gemini: o campo de pergunta responde só pelo catálogo da página")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        arq = Path(tmp) / "segredos-ia.json"
+        arq.write_text(json.dumps({"geminiChave": chave}), encoding="utf-8")
+        ok, erros = cpanel.enviar(arq, PASTA_DADOS)
+        if not ok:
+            sys.exit(f"Falha ao enviar a chave do assistente: {erros}")
+    cpanel.api2("Fileman", "fileop", op="chmod", metadata="0600", sourcefiles=f"{cpanel.HOME}/{PASTA_DADOS}/segredos-ia.json")
+    print("🔑 chave do assistente de IA enviada ao servidor (0600, fora da pasta pública)")
 
 
 def garantir_cron():
@@ -138,6 +175,8 @@ def main():
     cpanel.api2("Fileman", "mkdir", path=f"{cpanel.HOME}/{PASTA_DADOS}", name="logs", permissions="0750")
     cpanel.api2("Fileman", "mkdir", path=f"{cpanel.HOME}/{PASTA_DADOS}", name="copias", permissions="0750")
     garantir_chave_copia()
+    garantir_config_modelo()
+    garantir_chave_ia()
     garantir_cron()
     if nome_convite:
         convite_admin(nome_convite)

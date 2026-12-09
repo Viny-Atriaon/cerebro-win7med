@@ -26,6 +26,12 @@
       }, function () { throw new Error('Sem conexão com o sistema.'); });
     }
     function situacao(texto, tipo) { var el = $('msg-sistema'); el.hidden = false; msg('msg-sistema', texto, tipo); }
+    /** Link da LP modelo no ar (ADR-012), embaixo da situação do projeto. */
+    function mostrarModelo(texto, tipo, url) {
+      var el = $('msg-modelo'); if (!el) return;
+      el.hidden = false; el.className = 'msg' + (tipo ? ' ' + tipo : ''); el.textContent = texto;
+      if (url) { var a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = url; el.appendChild(document.createTextNode(' ')); el.appendChild(a); }
+    }
     function exemplo() { return /EXEMPLO FICT[ÍI]CIO/i.test(String(((estado.dados || {}).meta || {}).aviso || '')); }
     var pastas = [];
     function nomePasta(id) { for (var i = 0; i < pastas.length; i++) if (pastas[i].id === id) return pastas[i].nome; return ''; }
@@ -37,8 +43,31 @@
     function carregarPastas(escolhida) {
       return api('GET', 'pastas').then(function (r) { pastas = r.pastas || []; desenharPastas(escolhida); }, function () { /* sem a lista, salva sem pasta */ });
     }
+    /**
+     * LP modelo elegante do segmento, com o assistente de IA (ADR-012): montada aqui e publicada pelo servidor em modelo.win7.ai.
+     * Roda depois de salvar (Gerar, Salvar no sistema) e ao apresentar um projeto que ainda não tem a página no ar.
+     */
+    function publicarModelo() {
+      if (!estado.projeto || !estado.dados || exemplo() || !window.OnboardingDeck || !window.OnboardingDeck.prepararModelo) return Promise.resolve('');
+      var id = estado.projeto.id;
+      if (estado.publicandoModelo) return estado.publicandoModelo;
+      mostrarModelo('Publicando a página modelo...', '');
+      return (estado.publicandoModelo = window.OnboardingDeck.prepararModelo(estado.dados, estado.logoCliente).then(function (m) {
+        if (!m) { mostrarModelo('A página modelo deste segmento ainda não tem layout elegante: a apresentação usa o modelo anterior.', ''); return ''; }
+        return api('POST', 'projetos/' + id + '/modelo', { html: m.html, contexto: m.contexto, segmento: m.segmento }).then(function (r) {
+          if (estado.projeto && estado.projeto.id === id) estado.projeto.modelo = r.url;
+          mostrarModelo('Página modelo no ar, com o layout do segmento e o assistente de IA (texto e áudio), às ' + hora() + ':', 'ok', r.url);
+          if (window.OnboardingDeck.definirModelo) window.OnboardingDeck.definirModelo(r.url);
+          return r.url;
+        });
+      }).then(function (u) { estado.publicandoModelo = null; return u; }, function (e) {
+        estado.publicandoModelo = null;
+        mostrarModelo('A página modelo não subiu: ' + e.message + ' Clique em Salvar no sistema para tentar de novo.', 'erro');
+        return '';
+      }));
+    }
     return {
-      api: api, situacao: situacao, carregarPastas: carregarPastas, nomePasta: nomePasta,
+      api: api, situacao: situacao, carregarPastas: carregarPastas, nomePasta: nomePasta, publicarModelo: publicarModelo, mostrarModelo: mostrarModelo,
       criarPasta: function (nome) {
         return api('POST', 'pastas', { nome: nome }).then(function (p) { return carregarPastas(p.id).then(function () { return p; }); });
       },
@@ -58,6 +87,7 @@
           try { window.parent.postMessage({ tipo: 'w7-projeto', id: r.id }, location.origin); } catch (e) { /* fora do start */ }
           var onde = r.pasta ? ' na pasta ' + nomePasta(r.pasta) : '';
           situacao((voltou ? 'O projeto voltou para esta versão' : r.novo ? 'Projeto criado' : 'Projeto salvo') + ' no sistema' + onde + ' às ' + hora() + '. Fica na aba Projetos do start, com o histórico.', 'ok');
+          publicarModelo();
         }, function (e) { situacao('Não salvou no sistema: ' + e.message + ' Clique em Salvar no sistema antes de sair.', 'erro'); })).then(function () { estado.salvando = null; });
       },
       moverParaPasta: function () {
@@ -165,7 +195,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
   });
   function apresentar(respostasServidor) {
-    window.OnboardingDeck.abrir(estado.dados, { ativos: W7.ativos, cssLaudo: W7.cssLaudo, logoCliente: estado.logoCliente, sistema: sistema ? sistema.opcoesDeck(respostasServidor) : null });
+    window.OnboardingDeck.abrir(estado.dados, { ativos: W7.ativos, cssLaudo: W7.cssLaudo, logoCliente: estado.logoCliente, sistema: sistema ? sistema.opcoesDeck(respostasServidor) : null, urlModelo: (estado.projeto && estado.projeto.modelo) || '' });
   }
   $('apresentar').addEventListener('click', function () {
     if (!estado.dados || !window.OnboardingDeck) return;
@@ -174,7 +204,12 @@
     (estado.salvando || (estado.projeto ? Promise.resolve() : sistema.salvarDiagnostico())).then(function () {
       if (!estado.projeto) { apresentar(null); return; }
       // busca a versão mais nova das respostas: outra pessoa pode ter continuado o onboarding em outro aparelho
-      sistema.api('GET', 'projetos/' + estado.projeto.id).then(function (p) { apresentar(p.onboarding ? p.onboarding.respostas : null); }, function () { apresentar(null); });
+      sistema.api('GET', 'projetos/' + estado.projeto.id).then(function (p) {
+        if (p.lp_modelo && p.lp_modelo.url && p.lp_modelo.modelo === 'elegante') estado.projeto.modelo = p.lp_modelo.url;
+        apresentar(p.onboarding ? p.onboarding.respostas : null);
+        // projeto sem a página no ar (salvo antes do ADR-012): publica agora, e a apresentação troca para o link quando chegar
+        if (!estado.projeto.modelo) sistema.publicarModelo();
+      }, function () { apresentar(null); });
     });
   });
   $('nova-aba').addEventListener('click', function () { window.open(blobUrl(), '_blank', 'noopener'); });
@@ -221,7 +256,8 @@
   if (idProjeto) {
     $('dados').value = ''; sistema.situacao('Abrindo o projeto salvo...', '');
     sistema.api('GET', 'projetos/' + idProjeto + (nVersao !== undefined && nVersao !== null ? '?versoes=1' : '')).then(function (p) {
-      estado.projeto = { id: p.id }; estado.logoCliente = p.logo || '';
+      estado.projeto = { id: p.id, modelo: p.lp_modelo && p.lp_modelo.modelo === 'elegante' ? p.lp_modelo.url : '' }; estado.logoCliente = p.logo || '';
+      if (estado.projeto.modelo) sistema.mostrarModelo('Página modelo no ar (publicada em ' + dia(p.lp_modelo.publicado_em) + '):', 'ok', estado.projeto.modelo);
       sistema.carregarPastas(p.pasta || '');
       // "Abrir esta versão" (Histórico, na aba Projetos): mostra a versão antiga; Salvar no sistema volta o projeto para ela
       var versao = nVersao !== undefined && nVersao !== null ? (p.versoes || [])[+nVersao] : null;

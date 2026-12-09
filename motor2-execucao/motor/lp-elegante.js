@@ -5,7 +5,8 @@
 // (ExecucaoW7.dadosPagina): formulário Win7 ou pré-integração, GTM, RT, vídeo, depoimentos, convênios, cidades.
 (function (raiz) {
   'use strict';
-  var VERSAO = '1.0.0';
+  var VERSAO = '1.1.0';
+  var LETRAS = 'ABCDEFGHIJ'.split('');
   var HEROS = ['dividido', 'editorial', 'painel'], DEPS = ['escada', 'palco', 'leque'], LOGOS = ['fios', 'cartoes', 'faixa'], LOCAIS = ['foto', 'mapa'];
   var MOTIVOS = ['rastro', 'mapa', 'moleculas', 'brilho', 'seda', 'pulso'];
   var PLAY = '<span class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>';
@@ -155,8 +156,8 @@
    */
   function montar(d, ctx) {
     var v = d.v, r = d.real, c = r.copy || {}, perfil = ctx.perfil, comp = Object.assign({}, ctx.composicao), ident = ctx.identidade || {}, img = ctx.imagens || {};
-    var base = texto(ctx.base), saude = v.setor !== 'geral', decisoes = [], erros = [], avisos = [];
-    var vr = ctx.validarReal ? ctx.validarReal(v, r) : { erros: [], avisos: [] };
+    var base = texto(ctx.base), saude = v.setor !== 'geral', decisoes = [], erros = [], avisos = [], modelo = ctx.modo === 'modelo';
+    var vr = !modelo && ctx.validarReal ? ctx.validarReal(v, r) : { erros: [], avisos: [] };
     erros = erros.concat(vr.erros); avisos = avisos.concat(vr.avisos);
     if (erros.length) return { html: '', erros: erros, avisos: avisos, decisoes: decisoes };
     var pal = paleta(ctx.ficha || { cores: v.cores }, ident, perfil), fo = perfil.fontes || {};
@@ -178,7 +179,7 @@
       ? '<div class="video" id="video">' + (vd.poster ? '<img src="' + esc(base + vd.poster) + '" alt="' + esc(vd.alt || v.nome) + '" width="1200" height="675" fetchpriority="high">' : '') +
         '<button type="button" data-video="' + esc(base + vd.arquivo) + '" data-evento="play_video_hero" aria-label="Assistir ao vídeo">' + PLAY + '<span class="legenda">' + esc(c.legenda_video || 'Conheça a nossa estrutura') + '</span></button></div>'
       : '<div class="video simulado" id="video"><div class="cena" aria-hidden="true"><span class="bk k1"></span><span class="bk k2"></span><span class="bk k3"></span><span class="varre"></span></div>' +
-        '<button type="button" disabled aria-label="Vídeo em produção">' + PLAY + '<span class="legenda">' + esc(c.legenda_video || 'Conheça a nossa estrutura') + '</span></button><span class="etiqueta-ilustr selo-video">Vídeo em produção</span></div>';
+        '<button type="button" ' + (modelo ? 'data-aviso-video aria-label="Vídeo de apresentação (modelo)"' : 'disabled aria-label="Vídeo em produção"') + '>' + PLAY + '<span class="legenda">' + esc(c.legenda_video || 'Conheça a nossa estrutura') + '</span></button><span class="etiqueta-ilustr selo-video">' + (modelo ? 'Vídeo ilustrativo' : 'Vídeo em produção') + '</span></div>';
 
     // campo de pergunta (ADR-011): toda página sai inteligente; o catálogo só usa dado confirmado do cliente
     var MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9z"/></svg>';
@@ -193,40 +194,46 @@
       { id: 'contato', palavras: ['telefone', 'ligar', 'whatsapp', 'contato', 'falar', 'atendente', 'humano', 'pessoa'], resposta: 'Você fala com a equipe pelo WhatsApp ou pelo telefone ' + texto(r.telefone) + '.', botao: 'Falar com a equipe no WhatsApp' }
     ];
     if (saude) {
-      itensP.push({ id: 'convenio', palavras: ['convenio', 'plano', 'particular', 'unimed', 'amil', 'bradesco', 'sulamerica', 'cassi', 'geap', 'ipasgo', 'hapvida', 'aceita', 'cobre'].concat(convsP.map(function (n) { return norm(n).replace(/[^a-z0-9 ]/g, ' ').trim(); }).filter(Boolean)),
-        resposta: convsP.length ? 'Atendemos ' + juntar(convsP.slice(0, 8)) + (convsP.length > 8 ? ', entre outros' : '') + '. A cobertura do seu plano a equipe confirma pelo WhatsApp.' : 'A equipe confirma pelo WhatsApp se atendemos o seu convênio e como funciona o atendimento particular.', botao: 'Confirmar meu convênio no WhatsApp' });
+      itensP.push({ id: 'convenio', palavras: ['convenio', 'plano', 'particular', 'aceita', 'cobre'].concat(modelo ? [] : ['unimed', 'amil', 'bradesco', 'sulamerica', 'cassi', 'geap', 'ipasgo', 'hapvida']).concat(convsP.map(function (n) { return norm(n).replace(/[^a-z0-9 ]/g, ' ').trim(); }).filter(Boolean)),
+        resposta: modelo ? 'Na página publicada entra a lista real de convênios aceitos. A cobertura do seu plano a equipe confirma pelo WhatsApp.' : convsP.length ? 'Atendemos ' + juntar(convsP.slice(0, 8)) + (convsP.length > 8 ? ', entre outros' : '') + '. A cobertura do seu plano a equipe confirma pelo WhatsApp.' : 'A equipe confirma pelo WhatsApp se atendemos o seu convênio e como funciona o atendimento particular.', botao: 'Confirmar meu convênio no WhatsApp' });
       itensP.push({ id: 'preparo', palavras: ['preparo', 'jejum', 'preparar', 'pedido medico', 'guia', 'resultado', 'laudo', 'demora', 'prazo'], resposta: 'Orientações de preparo, documentos e prazo de resultado a equipe envia pelo WhatsApp, de acordo com o seu caso.', botao: 'Receber as orientações no WhatsApp' });
       itensP.push({ id: 'clinico', palavras: ['dor', 'sintoma', 'remedio', 'diagnostico', 'tratamento', 'cura', 'doenca', 'normal', 'grave'], resposta: 'Por aqui não é possível avaliar sintomas nem indicar tratamento. Quem pode orientar é o profissional de saúde, no atendimento. A equipe ajuda a marcar pelo WhatsApp.', botao: 'Marcar atendimento no WhatsApp' });
       itensP.push({ id: 'urgencia', urgencia: true, palavras: ['infarto', 'desmai', 'falta de ar', 'sangramento forte', 'convuls', 'avc', 'derrame', 'suicid', 'me matar', 'emergencia', 'socorro'], resposta: 'Em situação de emergência, ligue agora para o SAMU no 192 ou vá ao pronto-socorro mais próximo. Se precisar conversar, o CVV atende no 188.' });
     }
-    var catalogo = { itens: itensP, botao: c.cta, texto: texto(c.texto_whatsapp), aviso: 'Resposta automática, com base nas informações desta página. A equipe confirma tudo no atendimento.',
+    var ia = ctx.ia && texto(ctx.ia.url) && texto(ctx.ia.pagina) ? { url: texto(ctx.ia.url), pagina: texto(ctx.ia.pagina) } : null;
+    var catalogo = { itens: itensP, botao: c.cta, texto: texto(c.texto_whatsapp), ia: ia, aviso: 'Resposta automática, com base nas informações desta página. A equipe confirma tudo no atendimento.',
       padrao: { id: 'outro', resposta: 'Essa eu prefiro que a equipe responda com certeza. Mande a sua pergunta pelo WhatsApp e o atendimento retorna.', botao: 'Enviar a pergunta no WhatsApp' } };
     var sugestoes = (saude ? ['Atende o meu convênio?', 'Onde fica?', 'Como agendar?'] : ['Quanto custa?', 'Onde fica?', 'Como agendar?']);
-    var perguntaHtml = '<div class="pergunta" id="pergunta"><div class="pg-busca" role="search" aria-label="Pergunte e receba a resposta aqui na página"><label for="pg-q">Tem alguma dúvida? Pergunte por texto ou por voz.</label>' +
+    var perguntaHtml = '<div class="pergunta" id="pergunta"><div class="pg-busca" role="search" aria-label="Pergunte e receba a resposta aqui na página"><label for="pg-q">' + (ia ? 'Tem alguma dúvida? Escreva ou mande um áudio.' : 'Tem alguma dúvida? Pergunte por texto ou por voz.') + '</label>' +
       '<div class="pg-campo"><input id="pg-q" type="search" name="pergunta" maxlength="240" autocomplete="off" enterkeyhint="send" placeholder="' + esc(sugestoes[0]) + '">' +
       '<button type="button" class="pg-mic" aria-label="Perguntar por voz" aria-pressed="false" data-evento="pergunta_voz">' + MIC + '</button>' +
       '<button type="button" class="pg-enviar" aria-label="Perguntar">' + SETA + '</button></div></div>' +
       '<ul class="pg-sug">' + sugestoes.map(function (s) { return '<li><button type="button" data-pergunta="' + esc(s) + '">' + esc(s) + '</button></li>'; }).join('') + '</ul>' +
       '<div class="pg-resposta" aria-live="polite" hidden></div>' +
       '<script type="application/json" id="w7-perguntas">' + JSON.stringify(catalogo).replace(/</g, '\\u003c') + '</script></div>';
-    decisoes.push('campo de pergunta com texto e microfone no banner (' + itensP.length + ' temas no catálogo)');
+    decisoes.push('campo de pergunta com texto e microfone no banner (' + itensP.length + ' temas no catálogo' + (ia ? ', respostas e voz pela IA do Gemini' : '') + ')');
 
     // depoimentos (sempre a primeira seção depois do banner)
     var deps = lista(r.depoimentos).filter(function (x) { return x && texto(x.video); }), depsPrev = !deps.length && !!r.depoimentos_previstos;
     var depHtml = '';
-    if (deps.length || depsPrev) {
+    if (modelo || deps.length || depsPrev) {
+      var etq = modelo ? 'Exemplo ilustrativo' : 'Em produção';
       var itensDep = deps.length
         ? deps.slice(0, 6).map(function (x, i) { return '<li class="dep" data-revela="janela" style="--d:' + (i * 0.14).toFixed(2) + 's">' + (x.poster ? '<img src="' + esc(base + x.poster) + '" alt="" loading="lazy">' : SILHUETA) + '<button type="button" data-video="' + esc(base + x.video) + '" data-evento="play_depoimento" aria-label="Assistir ao depoimento ' + (i + 1) + '"><span class="rot">Depoimento em vídeo</span></button></li>'; }).join('')
-        : [0, 1, 2].map(function (i) { return '<li class="dep" data-revela="janela" style="--d:' + (i * 0.14).toFixed(2) + 's">' + SILHUETA + '<div class="dep-capa" role="img" aria-label="Depoimento em vídeo em produção"><span class="rot"><span class="etiqueta-ilustr">Em produção</span>Depoimento em vídeo</span></div></li>'; }).join('');
+        : [0, 1, 2].map(function (i) { return '<li class="dep" data-revela="janela" style="--d:' + (i * 0.14).toFixed(2) + 's">' + SILHUETA + '<div class="dep-capa" role="img" aria-label="Depoimento em vídeo (' + etq.toLowerCase() + ')"><span class="rot"><span class="etiqueta-ilustr">' + etq + '</span>Depoimento em vídeo</span></div></li>'; }).join('');
       depHtml = '<section class="depoimentos" aria-labelledby="t-dep"><div class="wrap"><div class="dep-intro"><div class="cab-sec"><h2 id="t-dep" class="titulo" data-revela="linha">' + esc(c.dep_titulo || perfil.rotulos.depoimentos) + '</h2>' +
-        (depsPrev ? '<span class="chip-ilustr" data-revela="suave" style="--d:.3s">Em produção</span></div><p class="dep-nota" data-revela="suave" style="--d:.2s">Os vídeos de quem já foi atendido entram aqui assim que forem gravados.</p>' : '</div>') +
+        (modelo ? '<span class="chip-ilustr" data-revela="suave" style="--d:.3s">Exemplo ilustrativo</span></div><p class="dep-nota" data-revela="suave" style="--d:.2s">Vídeos curtos, gravados no celular, de quem já foi atendido. Na página publicada entram os depoimentos reais' + (saude ? '. Sem promessa de resultado e sem antes e depois.' : '.') + '</p>'
+          : depsPrev ? '<span class="chip-ilustr" data-revela="suave" style="--d:.3s">Em produção</span></div><p class="dep-nota" data-revela="suave" style="--d:.2s">Os vídeos de quem já foi atendido entram aqui assim que forem gravados.</p>' : '</div>') +
         '</div><ul class="deps">' + itensDep + '</ul></div></section>';
-      decisoes.push('depoimentos logo depois do banner (' + comp.depoimentos + ')' + (depsPrev ? ', em produção' : ', ' + deps.length + ' vídeo(s)'));
+      decisoes.push('depoimentos logo depois do banner (' + comp.depoimentos + ')' + (modelo ? ', ilustrativos' : depsPrev ? ', em produção' : ', ' + deps.length + ' vídeo(s)'));
     } else decisoes.push('sem depoimentos combinados: a seção não entra');
 
     // logos: marcas atendidas (com prova) ou convênios/parceiros da ficha
     var itensLogo = [], tituloLogos = '', listaDlg = '';
-    if (ctx.marcas && lista(ctx.marcas.itens).length) {
+    if (modelo) {
+      tituloLogos = saude ? 'Aceitamos os principais convênios' : 'Trabalhamos com os principais parceiros';
+      itensLogo = LETRAS.map(function (l) { return '<span class="nome-tile"><i aria-hidden="true">' + l + '</i>' + (saude ? 'Convênio ' : 'Parceiro ') + l + '</span>'; });
+    } else if (ctx.marcas && lista(ctx.marcas.itens).length) {
       tituloLogos = texto(ctx.marcas.titulo) || perfil.rotulos.logos;
       itensLogo = ctx.marcas.itens.map(function (m) { return '<img src="' + esc(base + m.arquivo) + '" alt="' + esc(m.nome) + '" style="--h:' + (Number(m.altura) || 26) + 'px" loading="lazy">'; });
     } else {
@@ -245,7 +252,7 @@
       if (comp.logos === 'fios' && itensLogo.length > 6) { comp.logos = lista(perfil.composicao.logos).filter(function (x) { return x !== 'fios'; })[0] || 'faixa'; decisoes.push('logos em ' + comp.logos + ': mais de 6 itens não cabem entre os fios'); }
       var lis = itensLogo.map(function (h, i) { return '<li data-revela="suave" style="--d:' + (0.15 + i * 0.07).toFixed(2) + 's">' + h + '</li>'; }).join('');
       var dups = itensLogo.map(function (h) { return '<li class="dup" aria-hidden="true">' + h.replace(/ alt="[^"]*"/, ' alt=""') + '</li>'; }).join('');
-      logosHtml = '<section class="marcas" aria-labelledby="t-logos"><div class="wrap"><div class="cab-sec"><h2 id="t-logos" class="titulo" data-revela="linha">' + esc(tituloLogos) + '</h2></div>' +
+      logosHtml = '<section class="marcas" aria-labelledby="t-logos"><div class="wrap"><div class="cab-sec"><h2 id="t-logos" class="titulo" data-revela="linha">' + esc(tituloLogos) + '</h2>' + (modelo ? '<span class="chip-ilustr" data-revela="suave" style="--d:.3s">Exemplo ilustrativo</span>' : '') + '</div>' +
         '<div class="logos-faixa" data-revela="traco"><ul class="logos-m" style="--n:' + itensLogo.length + '">' + lis + dups + '</ul></div>' +
         (listaDlg ? '<div class="acoes"><button class="btn-lista" type="button" data-abre="lista-logos" data-evento="abrir_lista_convenios">Ver lista completa (' + lista(r.convenios).length + ')</button></div>' : '') + '</div></section>';
       decisoes.push('logos "' + tituloLogos + '" em ' + comp.logos + ' (' + itensLogo.length + ')');
@@ -286,7 +293,7 @@
     var attrs = integrado
       ? 'data-win7-form data-cliente="' + esc(ig.data_cliente) + '" data-form="' + esc(ig.data_form) + '" data-whatsapp="' + esc(wa55) + '" data-texto="' + esc(c.texto_whatsapp) + '" data-identificacao="' + esc(texto(r.identificacao)) + '"'
       : 'data-pre-integracao data-whatsapp="' + esc(wa55) + '" data-texto="' + esc(c.texto_whatsapp) + '"';
-    var logoSrc = pal.tom === 'escuro' && ctx.logo_escura ? base + ctx.logo_escura : base + r.logo;
+    var logoSrc = texto(r.logoSrc) || (pal.tom === 'escuro' && ctx.logo_escura ? base + ctx.logo_escura : base + r.logo);
     var banner = usaFotoBanner ? '<div class="banner-img">' + foto('banner', { prio: true }) + '</div>' : '';
     var trocas = {
       TOM: pal.tom, HERO_FUNDO: pal.hero_fundo, HERO: comp.hero, DEP: comp.depoimentos, LOGOS: comp.logos, LOCAL_TIPO: localTipo, MOTIVO: perfil.motivo, ACABAMENTO: esc(ident.acabamento || 'liso'),
@@ -305,12 +312,72 @@
       NOME_RODAPE: esc(texto(v.nome).toUpperCase()), POLITICA_HREF: esc(raizSite + 'politica-de-privacidade/'), ETIQUETA: esc(base + 'win7-etiqueta.webp'),
       DIALOGOS: listaDlg, SCRIPT_FORM: integrado ? '<script src="' + esc(base) + 'win7-form.js"' + (texto(ig.data_token) ? ' data-token="' + esc(ig.data_token) + '"' : '') + ' defer></script>' : ''
     };
-    var html = String(ctx.modelo || '').replace(/\{\{([A-Z_0-9]+)\}\}/g, function (m, k) { return k === 'WA' || k === 'WA_ICO' ? m : (k in trocas ? trocas[k] : m); });
+    if (modelo) Object.assign(trocas, {
+      HEAD_EXTRA: '', SCRIPT_FORM: '', FORM_ATTRS: 'data-modelo', TEL: '#modelo', POLITICA_HREF: '#politica',
+      BODY_INICIO: '<div class="faixa-modelo" role="note" aria-label="Aviso de modelo"><div class="wrap"><span class="cores" aria-hidden="true"><i></i><i></i><i></i><i></i></span><p><span class="longa"><b>Modelo para aprovação</b> · vídeo, ' + (saude ? 'convênios' : 'parceiros') + ' e depoimentos são ilustrativos · página não publicada</span><span class="curta"><b>Modelo para aprovação</b> · conteúdo ilustrativo</span></p></div></div>',
+      RT: saude ? '<p class="rt">RT: ' + esc(texto(r.rt) || 'Dr(a). Nome Sobrenome · CRM/UF 00000') + '</p>' : '',
+      DIALOGOS: dialogosModelo(saude)
+    });
+    var html = blocos(String(ctx.modelo || ''), { real: !modelo, modelo: modelo }).replace(/\{\{([A-Z_0-9]+)\}\}/g, function (m, k) { return k === 'WA' || k === 'WA_ICO' ? m : (k in trocas ? trocas[k] : m); });
     html = html.split('{{WA_ICO}}').join('<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="{{WA}}"/></svg>').split('{{WA}}').join(ctx.wa || '');
+    // sem logo (modelo sem o arquivo): o nome entra no lugar, em texto
+    if (!texto(r.logoSrc) && !texto(r.logo)) html = html.replace(/(<a class="logo"[^>]*>)<img [^>]*>/, '$1<span class="logo-nome">' + esc(v.nome) + '</span>');
     var restos = html.match(/\{\{[A-Z_0-9]+\}\}/g);
     if (restos) erros.push('Marcador sem valor no modelo elegante: ' + restos.join(', '));
-    decisoes.unshift('composição ' + assinatura(comp) + ' · motion graphic ' + perfil.motivo + ' · tom ' + pal.tom + ' com banner ' + pal.hero_fundo);
+    decisoes.unshift((modelo ? 'modelo da reunião · ' : '') + 'composição ' + assinatura(comp) + ' · motion graphic ' + perfil.motivo + ' · tom ' + pal.tom + ' com banner ' + pal.hero_fundo);
     return { html: erros.length ? '' : html, erros: erros, avisos: avisos, decisoes: decisoes, composicao: comp };
+  }
+
+  /** Blocos <!--se:x-->...<!--/se:x--> do modelo: ficam só os ligados. */
+  function blocos(html, marcas) {
+    return html.replace(/<!--se:([a-z]+)-->([\s\S]*?)<!--\/se:\1-->/g, function (m, k, dentro) { return marcas[k] ? dentro : ''; });
+  }
+  function dialogo(id, titulo, sub, texto_) {
+    return '<dialog id="' + id + '" aria-labelledby="t-' + id + '"><div class="dlg-topo"><div><h2 id="t-' + id + '" class="titulo">' + esc(titulo) + '</h2><p>' + esc(sub) + '</p></div>' + FECHAR + '</div>' +
+      '<div class="agendar-corpo"><p>' + esc(texto_) + '</p><button class="ok" type="button" data-fecha>Entendi</button></div></dialog>';
+  }
+  /** Avisos do modelo da reunião (ADR-006): nada é enviado; vídeo e política entram na página publicada. */
+  function dialogosModelo(saude) {
+    var da = saude ? 'da clínica' : 'da empresa';
+    return dialogo('aviso', 'Modelo para aprovação', 'Nada foi enviado', 'Na página publicada, este botão abre a conversa no WhatsApp ' + da + ' e registra o contato para medir os anúncios. Neste modelo nenhum dado é enviado nem guardado.') +
+      dialogo('aviso-video', 'Vídeo de apresentação', 'Modelo para aprovação', 'Aqui entra o vídeo de apresentação ' + da + ': gravado pela equipe, a partir de um roteiro da Win7 ou criado com IA. Ele mostra a estrutura e a equipe para quem chega pelo anúncio.') +
+      dialogo('aviso-politica', 'Política de privacidade', 'Modelo para aprovação', 'Na página publicada, este link abre a política de privacidade ' + da + ', conforme a LGPD: quem cuida dos dados, o que é coletado, para que serve e como pedir a exclusão.');
+  }
+
+  /**
+   * Dados da LP modelo da reunião a partir do diagnóstico (Motor 1, ADR-006), no formato de ExecucaoW7.dadosPagina.
+   * opcoes: { L (LpModeloW7), logo ('logo.png'), logoSrc (src pronto: data URI na prévia), cores, servico, perfil }.
+   */
+  function dadosDoDiagnostico(diag, opcoes) {
+    opcoes = opcoes || {};
+    var v = opcoes.L.variaveis(diag, { logo: opcoes.logo || '', cores: opcoes.cores || null, servico: opcoes.servico, base: 1, token: '' });
+    var saude = v.setor !== 'geral', perfil = opcoes.perfil || {};
+    // até 3 serviços; o que já tem " e " no nome só entra se couber sem repetir o "e" na frase
+    var servs = (lista(v.servicos).length ? v.servicos : [v.servico]).slice(0, 3).filter(function (s, i, l) { return i < l.length - 1 || l.length < 3 || !/ e /.test(texto(s)); });
+    var sub = juntar(servs.map(function (s, i) { s = texto(s); return i ? s.charAt(0).toLowerCase() + s.slice(1) : s; })) + ' com agendamento rápido pelo WhatsApp.';
+    var cta = texto(perfil.cta_modelo) || (saude ? 'Agendar exame' : 'Pedir orçamento');
+    var logoSrc = texto(opcoes.logoSrc) || '';
+    return { v: v, real: {
+      copy: { title: v.servico + ' em ' + v.cidade + (v.uf ? ' ' + v.uf : '') + ' · modelo para aprovação', description: 'Modelo de página para aprovação. Conteúdo ilustrativo, página não publicada.',
+        subtitulo: sub, cta: cta, texto_whatsapp: 'Olá, vim pela página e quero informações sobre ' + texto(v.servico).toLowerCase() + '.', legenda_video: 'Conheça a nossa estrutura',
+        dep_titulo: 'Depoimentos de ' + (saude ? 'pacientes' : 'clientes'), alt_logo: v.nome, pontos: [] },
+      raiz: '', logo: v.logo || '', logoSrc: logoSrc, telefone: v.telefone || '(DDD) 0000-0000', whatsapp: '', endereco: v.endereco || (v.cidade + (v.uf ? '/' + v.uf : '')),
+      rt: v.rt || '', convenios: [], depoimentos: [], depoimentos_previstos: true, como_chegar: !!v.endereco, video: null, integracoes: {}, atende: []
+    } };
+  }
+  /** Segmento a partir do diagnóstico: nome, segmento informado e serviços em foco. */
+  function segmentoDoDiagnostico(diag, perfis) {
+    var c = (diag && diag.cliente) || {};
+    var servs = lista(c.servicos_foco).map(function (x) { return { servico: texto(x && x.nome || x) }; });
+    return escolherSegmento({ cliente: { nome: c.nome }, paginas: servs, publico: texto(c.segmento) }, { paginas: [] }, perfis);
+  }
+  /** O que o assistente da página pode usar (vai para o servidor junto com a página; nada de dado pessoal). */
+  function contextoAssistente(d, ctx) {
+    var v = d.v, r = d.real, c = r.copy || {}, perfil = ctx.perfil || {}, modelo = ctx.modo === 'modelo';
+    return { versao: 1, modo: modelo ? 'modelo' : 'real', nome: texto(v.nome), setor: v.setor === 'geral' ? 'geral' : 'saude', segmento: texto(perfil.nome), cidade: texto(v.cidade), uf: texto(v.uf),
+      servico: texto(v.servico), servicos: lista(v.servicos).map(texto).slice(0, 8), endereco: texto(r.endereco), telefone: modelo ? '' : texto(r.telefone),
+      convenios: modelo ? [] : lista(r.convenios).map(function (x) { return texto(x && x.nome); }).filter(Boolean).slice(0, 40),
+      diferenciais: lista(c.pontos).map(texto).slice(0, 6), atende: lista(r.atende).map(texto).slice(0, 8), cta: texto(c.cta), rt: modelo ? '' : texto(r.rt) };
   }
 
   /** Conferência própria do modelo elegante (além da conferirReal): a ordem das seções. */
@@ -330,5 +397,6 @@
   }
 
   raiz.LpEleganteW7 = { VERSAO: VERSAO, HEROS: HEROS, DEPS: DEPS, LOGOS: LOGOS, LOCAIS: LOCAIS, MOTIVOS: MOTIVOS,
-    norm: norm, contraste: contraste, paleta: paleta, escolherSegmento: escolherSegmento, escolherComposicao: escolherComposicao, assinatura: assinatura, motivoHtml: motivoHtml, montar: montar, conferir: conferir };
+    norm: norm, contraste: contraste, paleta: paleta, escolherSegmento: escolherSegmento, escolherComposicao: escolherComposicao, assinatura: assinatura, motivoHtml: motivoHtml, montar: montar, conferir: conferir,
+    blocos: blocos, dadosDoDiagnostico: dadosDoDiagnostico, segmentoDoDiagnostico: segmentoDoDiagnostico, contextoAssistente: contextoAssistente };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

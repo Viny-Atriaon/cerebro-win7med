@@ -3,11 +3,14 @@
 // Tudo passa por aqui (/api/*, regra no .htaccess). Conta por pessoa, por convite; sessão por cookie HttpOnly.
 //   /api/saude · /api/sessao · /api/eu · /api/entrar · /api/sair · /api/senha · /api/convite/ver · /api/convite/aceitar
 //   /api/projetos (lista e salvar diagnóstico) · /api/projetos/<id> · .../onboarding · .../mapa · .../pasta · .../arquivar
+//   /api/projetos/<id>/modelo (publica a LP modelo elegante em modelo.win7.ai, ADR-012)
+//   /api/assistente/perguntar · /ouvir · /falar (abertas, chamadas das páginas: o assistente do Gemini, ADR-012)
 //   /api/pastas (lista e criar) · /api/pastas/<id>/renomear · /api/pastas/<id>/apagar (só vazia)
 //   /api/equipe · /api/equipe/convites · /api/equipe/convites/cancelar · /api/equipe/situacao
 //   /api/equipe/usuarios (pessoa com senha temporária) · /api/equipe/redefinir (senha temporária nova)   (só administrador)
 declare(strict_types=1);
 require_once __DIR__ . '/lib/base.php';
+require_once __DIR__ . '/lib/assistente.php';
 
 set_exception_handler(function (Throwable $e) {
     registrar('erro', 'excecao', ['mensagem' => mb_substr($e->getMessage(), 0, 300), 'linha' => $e->getLine()]);
@@ -24,6 +27,9 @@ const DIAS_BACKUP = 30;
 $metodo = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $caminho = '/' . ltrim((string) (parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/'), '/');
 $caminho = rtrim($caminho, '/') ?: '/';
+
+// Assistente das páginas (ADR-012): rotas abertas, de outra origem (modelo.win7.ai, previa.win7.ai), com CORS e limites próprios.
+rotas_assistente($metodo, $caminho);
 
 // Escrita só do próprio site: exige o cabeçalho X-Start (um formulário de outro site não consegue mandar) e Origin igual.
 if ($metodo !== 'GET') {
@@ -105,7 +111,7 @@ function etapa_do(array $p): string { return !empty($p['mapa']) ? 'mapeamento' :
 function resumo_do(array $p): array {
     $c = $p['diagnostico']['cliente'] ?? [];
     return ['id' => $p['id'], 'slug' => $p['slug'], 'nome' => texto($c['nome'] ?? '', 160), 'cidade' => texto($c['cidade'] ?? '', 80), 'uf' => texto($c['uf'] ?? '', 4),
-        'setor' => ($c['setor'] ?? '') === 'geral' ? 'geral' : 'saude', 'etapa' => etapa_do($p), 'modelo' => texto($p['diagnostico']['lp_modelo']['url'] ?? '', 200),
+        'setor' => ($c['setor'] ?? '') === 'geral' ? 'geral' : 'saude', 'etapa' => etapa_do($p), 'modelo' => texto($p['lp_modelo']['url'] ?? ($p['diagnostico']['lp_modelo']['url'] ?? ''), 200),
         'criado_em' => $p['criado_em'], 'criado_por' => $p['criado_por'], 'atualizado_em' => $p['atualizado_em'], 'atualizado_por' => $p['atualizado_por'], 'arquivado' => !empty($p['arquivado']),
         'pasta' => (string) ($p['pasta'] ?? ''), 'versoes' => count($p['versoes'] ?? [])];
 }
@@ -120,6 +126,19 @@ function nome_pasta_valido(string $nome): string {
 function pasta_repetida(string $nome, string $exceto = ''): bool {
     foreach (pastas() as $x) if ($x['id'] !== $exceto && mb_strtolower($x['nome']) === mb_strtolower($nome)) return true;
     return false;
+}
+/** 12 letras e números: o endereço do modelo (https://modelo.win7.ai/m/<token>/), igual ao do cliente.mjs. */
+function token_modelo(): string { $a = 'abcdefghijklmnopqrstuvwxyz0123456789'; $t = ''; for ($i = 0; $i < 12; $i++) $t .= $a[random_int(0, 35)]; return $t; }
+/** Travas do modelo da reunião (ADR-006) conferidas de novo aqui: o navegador pode ter sido mexido. */
+function modelo_recusado(string $html): string {
+    if ($html === '' || strlen($html) > 2500000) return 'Página vazia ou grande demais.';
+    if (!str_contains($html, 'class="faixa-modelo"') || !str_contains($html, 'Modelo para aprovação')) return 'Falta a faixa de modelo para aprovação.';
+    if (!preg_match('/<meta name="robots" content="noindex/', $html)) return 'Falta noindex.';
+    if (!preg_match('/<meta name="w7-modelo" content="elegante · /', $html)) return 'Página fora do modelo elegante.';
+    if (preg_match('/googletagmanager|gtag\(|fbq\(|connect\.facebook|clarity\.ms|data-win7-form|win7-form\.js|wa\.me\/|api\.whatsapp\.com|href="tel:|<iframe|<object|<embed|<base[\s>]/i', $html)) return 'Modelo com rastreamento, WhatsApp, telefone ou conteúdo de fora.';
+    if (preg_match('/<form(?![^>]*data-modelo)[^>]*>/i', $html)) return 'Formulário sem a marca de modelo.';
+    if (preg_match('/\ssrc="https?:/i', $html)) return 'Mídia de fora no modelo.';
+    return '';
 }
 function quando_br(string $iso): string { $t = strtotime($iso); return $t ? date('d/m/Y H:i', $t) : $iso; }
 function ler_projeto(string $id): ?array { return preg_match('/^[a-f0-9]{16}$/', $id) ? ler_json('projetos/' . $id . '.json', null) : null; }
@@ -348,7 +367,7 @@ if ($metodo === 'POST' && $caminho === '/api/projetos') {
     enviar(200, $r);
 }
 
-if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquivar))?$#', $caminho, $m)) {
+if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquivar|modelo))?$#', $caminho, $m)) {
     [$tudo, $id] = $m; $parte = $m[2] ?? '';
     if ($metodo === 'GET' && $parte === '') {
         $p = ler_projeto($id);
@@ -394,6 +413,42 @@ if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquiva
         });
         if (!$ok) erro(404, 'PROJETO', 'Projeto não encontrado.');
         enviar(200, ['ok' => true, 'pasta' => $pasta]);
+    }
+    // LP modelo da reunião (ADR-012): o Gerador monta no navegador, o servidor confere as travas e publica em modelo.win7.ai
+    if ($metodo === 'POST' && $parte === 'modelo') {
+        if (!cabe('modelo:' . $s['email'], 40, 3600000)) erro(429, 'LIMITE', 'Muitas publicações seguidas. Espere alguns minutos.');
+        $c = ler_corpo(3 * 1024 * 1024);
+        $html = (string) ($c['html'] ?? '');
+        $motivo = modelo_recusado($html);
+        if ($motivo !== '') erro(400, 'MODELO', $motivo);
+        $cfg = ler_json('config.json', []);
+        $raiz = rtrim((string) ($cfg['modelo_raiz'] ?? ''), '/');
+        if ($raiz === '' || !is_dir($raiz)) erro(503, 'MODELO', 'A publicação do modelo não está configurada no servidor.');
+        $contexto = array_merge(ia_limpar_contexto($c['contexto'] ?? null), ['modo' => 'modelo']);
+        $segmento = texto($c['segmento'] ?? '', 40);
+        $r = com_trava(function () use ($id, $html, $contexto, $segmento, $s, $raiz, $cfg) {
+            $p = ler_projeto($id);
+            if (!$p || !empty($p['arquivado'])) return null;
+            // o mesmo endereço em todas as publicações do cliente (o do cliente.mjs, se já houver)
+            $token = (string) ($p['lp_modelo']['token'] ?? '');
+            if (!preg_match('/^[a-z0-9]{12}$/', $token) && preg_match('#/m/([a-z0-9]{12})/#', (string) ($p['diagnostico']['lp_modelo']['url'] ?? ''), $mm)) $token = $mm[1];
+            if (!preg_match('/^[a-z0-9]{12}$/', $token)) $token = token_modelo();
+            $pasta = $raiz . '/m/' . $token;
+            if (!is_dir($pasta) && !@mkdir($pasta, 0755, true)) throw new RuntimeException('não criou a pasta do modelo');
+            $tmp = $pasta . '/index.html.' . bin2hex(random_bytes(4)) . '.tmp';
+            if (file_put_contents($tmp, str_replace('__W7PAGINA__', $token, $html)) === false) throw new RuntimeException('não gravou o modelo');
+            @chmod($tmp, 0644);
+            rename($tmp, $pasta . '/index.html');
+            gravar_json('assistente/' . $token . '.json', ['projeto' => $id, 'contexto' => $contexto, 'atualizado_em' => agora()]);
+            $url = rtrim((string) ($cfg['modelo_url'] ?? 'https://modelo.win7.ai'), '/') . '/m/' . $token . '/';
+            $p['lp_modelo'] = ['token' => $token, 'url' => $url, 'modelo' => 'elegante', 'segmento' => $segmento, 'publicado_em' => agora(), 'publicado_por' => $s['nome']];
+            anotar($p, $s, 'página modelo publicada', true);
+            gravar_projeto($p);
+            return ['url' => $url, 'publicado_em' => $p['lp_modelo']['publicado_em']];
+        });
+        if (!$r) erro(404, 'PROJETO', 'Projeto não encontrado.');
+        registrar('info', 'modelo_publicado', ['id' => $id, 'quem' => $s['email']]);
+        enviar(200, $r);
     }
     // arquivar tira da lista principal e nunca apaga; qualquer pessoa da equipe arquiva e desarquiva (fica no histórico)
     if ($metodo === 'POST' && $parte === 'arquivar') {

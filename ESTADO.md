@@ -1,9 +1,23 @@
 # ESTADO — Cérebro Win7 Med
-> Atualizado em: 08/12/2026 · Fase atual: toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
+> Atualizado em: 09/12/2026 · Fase atual: LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
 > Teste de validade: uma sessão nova retoma o trabalho lendo SÓ AGENTS.md + este arquivo.
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **LP modelo elegante com assistente de IA no fluxo inicial (09/12, ADR-012, pedido do Viny):** no primeiro teste da equipe com um cliente real de exames de imagem, a LP modelo não subia.
+  - **Causa:** a Análise do start montava a LP só no navegador, com o template antigo, e nunca publicava.
+  - **Layout:** a LP modelo agora sai do modelo elegante do segmento (o mesmo motor do robô 3, em modo modelo, com as travas da ADR-006), com as cores da logo e a logo aparada.
+  - **Publicação:** automática ao Gerar ou Salvar no sistema (e ao Apresentar, se faltar), pela rota `POST /api/projetos/<id>/modelo`, em `modelo.win7.ai/m/<token>/`. O link aparece na Análise, na apresentação e na lista de projetos.
+  - **Assistente:** `start/api/lib/assistente.php`, porta do motor da Lis, com rotas abertas `/api/assistente/perguntar`, `/ouvir` e `/falar`. Texto e áudio pelo Gemini, resposta falada com voz Kore, urgência sem IA, toda resposta levando ao WhatsApp. Chave copiada da Lis de servidor para servidor.
+  - **Conferido:**
+    - `npm test`: Motor 1 ok, robô 3 com 74, API com 132 checagens (19 novas de publicação e assistente);
+    - `audit.sh`: 24 ✅ e 0 ❌;
+    - QA do onboarding ok;
+    - ponta a ponta local, no navegador: Gerar publicou e a apresentação mostrou o link;
+    - no servidor: texto em 4 a 9 s; áudio transcrito e respondido com voz em cerca de 16 s; preço e sintoma recusados e levados ao WhatsApp.
+  - **Cliente real:** a página do cliente do teste foi publicada e testada no ar por texto e por áudio. O link está no projeto dele no start; nome e link ficam fora do git.
+  - **Falta:** expirar em 30 dias os modelos publicados pelo start (cron) e ligar a IA nas páginas reais do robô 3.
+  - PR-029.
 - **Toda página sai inteligente (08/12, ADR-011, decisão do Viny e do Alan):** o modelo elegante agora leva, dentro do banner, o campo de pergunta com texto e microfone, e a resposta aparece na própria página.
   - **Onde:** bloco `{{PERGUNTA}}` em `motor2-execucao/elegante/tema.html`, catálogo montado em `motor2-execucao/motor/lp-elegante.js` só com dado confirmado da página.
   - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.
@@ -76,12 +90,13 @@
 - **Servidor e DNS:** `servidor/cpanel.py`, `servidor/cloudflare.py` (token em `.segredos/credenciais.env`, fora do git; INSTALAR.md).
 
 ## Decisões desta sessão (já gravadas em ADR)
+- 09/12: LP modelo da reunião no modelo elegante, publicada pelo start, com assistente de IA por texto e áudio (ADR-012).
 - 24/11: páginas reais do robô 3 no modelo elegante, com layout próprio por segmento e o visual da identidade do cliente (ADR-010).
 - 18/11: projetos salvos no start, com conta por convite e papéis (ADR-008). Revoga a regra "respostas da reunião não saem do aparelho" só no start.
 - 18/11: repositório público com história saneada e histórico privado (ADR-009).
 
 ## Próximos 3 passos (concretos, executáveis)
-0. Modelo elegante: o Viny decide se a LP modelo da reunião (Motor 1) também migra. Também falta completar o perfil de gastronomia quando aparecer cliente desse segmento.
+0. A equipe testa o fluxo inicial com um cliente novo: Gerar na Análise, conferir o link da LP modelo e perguntar por texto e por áudio. Depois: expiração de 30 dias dos modelos do start no cron, IA nas páginas reais do robô 3 e o perfil de gastronomia quando aparecer cliente desse segmento.
 1. O Viny abre `.segredos/ACESSOS-START.html`, entra, cria a senha e adiciona a equipe pela aba Equipe. Se quiser, cancela em Equipe o convite antigo, o sem e-mail.
 2. O Viny guarda a chave da cópia do dia (`.segredos/start-copia.env`) no gerenciador de senhas.
 3. Ensaio de restauração uma vez por mês, com a cópia mais recente de `Documentos\Backups Win7\cerebro`.
@@ -101,6 +116,7 @@
 
 ## Serviços externos (DEP-SERVICE-01)
 - **HostGator (cPanel da Win7):** domínios adicionais `modelo.win7.ai`, `previa.win7.ai` e `start.win7.ai`; dados do start em `start-cerebro-dados`, fora da pasta pública. Acesso por token (credenciais fora do git). Monitor: os publicadores conferem a página no ar; `npm run audit:runtime`.
+- **Google Gemini (AI Studio, a mesma chave da Lis):** assistente das páginas (ADR-012). Chave só no servidor (`segredos-ia.json`, 0600). Se cair, a página responde pelo catálogo.
 - **Cloudflare (zona win7.ai, conta da Win7, SSL Full):** registros A com proxy para o servidor (o IP de origem nunca vai para o código).
 - **GitHub (conta Viny-Atriaon):**
   - este repositório (público);

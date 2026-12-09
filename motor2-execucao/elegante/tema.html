@@ -66,8 +66,10 @@ button{font:inherit;color:inherit}
 .topo{position:relative;z-index:5;background:var(--fundo);border-bottom:1px solid var(--linha)}
 .topo .wrap{display:flex;align-items:center;gap:20px;padding-block:14px}
 .marca{display:grid;gap:5px;margin-right:auto;min-width:0}
-.logo{display:block;height:58px}
+.logo{display:block;height:58px;text-decoration:none}
 .logo img{height:100%;width:auto;max-width:240px;object-fit:contain;object-position:left center}
+.logo-nome{display:flex;align-items:center;height:100%;max-width:320px;font-family:var(--fonte-titulo);font-weight:600;font-size:22px;line-height:1.1;color:var(--marca-escura);text-decoration:none}
+[data-tom=escuro] .logo-nome{color:#fff}
 .rt{font-size:12px;color:var(--texto)}
 .topo-form{display:flex;align-items:center;height:48px;padding:4px 4px 4px 16px;border:1px solid var(--linha);border-radius:999px;background:var(--card)}
 .topo-form .wa-ico{width:20px;height:20px;color:var(--wa);flex:none}
@@ -319,6 +321,23 @@ dialog[open]{display:flex;flex-direction:column}
 .lista li{break-inside:avoid;padding:10px 0;border-bottom:1px solid #ececef;font-size:14.5px;font-weight:500}
 .lista-vazia,.dlg-rodape{padding:12px 28px 22px;font-size:14.5px;color:#55555c}
 
+/* LP modelo da reunião (ADR-006): faixa fixa, nunca sai */
+.faixa-modelo{position:sticky;top:0;z-index:60;background:#14171a;color:#fff;font-size:13px;line-height:1.35}
+.faixa-modelo .wrap{display:flex;align-items:center;justify-content:center;gap:10px;min-height:36px;padding-block:6px;text-align:center}
+.faixa-modelo .cores{display:flex;flex:none;width:26px;height:5px;border-radius:3px;overflow:hidden}
+.faixa-modelo .cores i{flex:1}
+.faixa-modelo .cores i:nth-child(1){background:#f5b71a}.faixa-modelo .cores i:nth-child(2){background:#e23b3b}
+.faixa-modelo .cores i:nth-child(3){background:#27a548}.faixa-modelo .cores i:nth-child(4){background:#2f7cc1}
+.faixa-modelo b{font-weight:600}
+.faixa-modelo .curta{display:none}
+@media (max-width:640px){.faixa-modelo{font-size:12.5px}.faixa-modelo .longa{display:none}.faixa-modelo .curta{display:inline}}
+.ok{justify-self:start;min-height:48px;padding:0 26px;border:0;border-radius:999px;background:var(--marca-escura);color:#fff;font:inherit;font-weight:600;font-size:16px;cursor:pointer}
+.pg-pensando{color:#6b7280}
+.pg-pensando::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:pontos 1.2s steps(4) infinite}
+@keyframes pontos{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.pg-campo .pg-mic[aria-pressed=true]{animation:gravando 1.2s ease-in-out infinite}
+@keyframes gravando{50%{box-shadow:0 0 0 8px rgba(198,40,40,.18)}}
+
 /* ---------- Movimento (nada roda com "reduzir movimento") ---------- */
 /* campo de pergunta (ADR-011): texto + microfone, resposta dentro da página */
 .pergunta{grid-column:1/-1;width:100%;max-width:760px;margin-top:44px;text-align:left}
@@ -445,6 +464,7 @@ dialog[open]{display:flex;flex-direction:column}
   .topo .wrap{padding-block:10px}
   .logo{height:46px}
   .logo img{max-width:min(180px,52vw)}
+  .logo-nome{font-size:18px;max-width:58vw}
   .fone{font-size:16px}
   h1,[data-hero=editorial] h1{font-size:clamp(1.75rem,7.6vw,2.3rem);font-stretch:min(var(--largura-titulo),108%)}
   .hero-fundo.com-foto::after{background:linear-gradient(180deg,color-mix(in oklab,var(--hero-bg) 70%,transparent) 0%,color-mix(in oklab,var(--hero-bg) 55%,transparent) 40%,var(--hero-bg) 100%)}
@@ -455,6 +475,8 @@ dialog[open]{display:flex;flex-direction:column}
   .sub{order:3;margin-top:0;font-size:16.5px}
   .midia{order:4;margin-top:6px}
   .hero .cta{order:5;width:100%;margin-top:4px}
+  .pergunta{order:5;margin-top:10px}
+  .pg-acoes .cta{order:0}
   .cta{font-size:16px;padding:0 18px;gap:10px}
   .cta svg{width:20px;height:20px}
   .pontos,[data-hero=editorial] .pontos{order:6;margin-top:6px;grid-template-columns:1fr;border-top:0;background:none}
@@ -575,7 +597,7 @@ dialog[open]{display:flex;flex-direction:column}
   </div>
 </dialog>
 {{DIALOGOS}}
-<script>
+<!--se:real--><script>
 (function(){
   /* Página real: pop-ups, vídeo, busca na lista, eventos do dataLayer e pré-integração (sem os IDs do formulário Win7, o envio só abre o WhatsApp). */
   window.dataLayer = window.dataLayer || [];
@@ -607,7 +629,26 @@ dialog[open]{display:flex;flex-direction:column}
     window.open('https://api.whatsapp.com/send?phone=' + f.getAttribute('data-whatsapp') + '&text=' + encodeURIComponent(texto), '_blank');
   });
 })();
-</script>
+</script><!--/se:real--><!--se:modelo--><script>
+(function(){
+  /* Modelo da reunião (ADR-006): nenhum envio e nenhum rastreamento. Formulário, telefone e política só mostram o aviso. */
+  function abrir(id){ var d = document.getElementById(id); if (d && !d.open) d.showModal(); }
+  document.addEventListener('submit', function(e){
+    if (!e.target.matches('[data-modelo]')) return;
+    e.preventDefault();
+    var aberto = e.target.closest('dialog'); if (aberto) aberto.close();
+    e.target.reset(); abrir('aviso');
+  });
+  document.addEventListener('click', function(e){
+    if (e.target.closest('[data-aviso-video]')) { abrir('aviso-video'); return; }
+    var a = e.target.closest('a[href="#modelo"]'); if (a) { e.preventDefault(); abrir('aviso'); return; }
+    if (e.target.closest('a[href="#politica"]')) { e.preventDefault(); abrir('aviso-politica'); return; }
+    var b = e.target.closest('[data-abre]'); if (b) abrir(b.getAttribute('data-abre'));
+    if (e.target.closest('[data-fecha]')) e.target.closest('dialog').close();
+    if (e.target.tagName === 'DIALOG') e.target.close();
+  });
+})();
+</script><!--/se:modelo-->
 <script>
 (function(){
   /* Movimento: mapa de curvas (pela semente do nome), luzes correndo nos traços, paralaxe sem suporte nativo e entradas por rolagem. */
@@ -682,33 +723,101 @@ dialog[open]{display:flex;flex-direction:column}
 </script>
 <script>
 (function(){
-  /* Campo de pergunta (ADR-011): respostas vêm só do catálogo montado com os dados confirmados do cliente; toda resposta leva ao WhatsApp, menos urgência. */
+  /* Campo de pergunta (ADR-011). Urgência e catálogo respondem na própria página com os dados confirmados.
+     Com a IA ligada (catálogo.ia), a pergunta vai ao assistente do Gemini no servidor da Win7: texto responde em texto,
+     áudio é transcrito e responde em texto e em voz. Se o servidor falhar ou demorar, a página responde pelo catálogo.
+     Toda resposta leva ao formulário de WhatsApp, menos urgência (192 e 188). */
   var d = document, caixa = d.getElementById('pergunta'), dados = d.getElementById('w7-perguntas'); if (!caixa || !dados) return;
   var cat; try { cat = JSON.parse(dados.textContent); } catch (e) { return; }
   var enviar = caixa.querySelector('.pg-enviar'), campo = caixa.querySelector('input'), mic = caixa.querySelector('.pg-mic'), saida = caixa.querySelector('.pg-resposta');
+  var ia = cat.ia && cat.ia.url && cat.ia.pagina && !/^__/.test(cat.ia.pagina) ? cat.ia : null, historico = [], tocando = null;
   function norm(t){ return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' '); }
+  function evento(nome, tema){ (window.dataLayer = window.dataLayer || []).push({ event: nome, lp_template: 'elegante', pergunta_tema: tema || '' }); }
   function achar(q){
     var n = ' ' + norm(q) + ' ', melhor = null, pontos = 0;
     cat.itens.forEach(function(it){ var p = 0; it.palavras.forEach(function(w){ if (n.indexOf(' ' + w) >= 0) p += w.length; }); if (it.urgencia && p) p += 1000; if (p > pontos) { pontos = p; melhor = it; } });
     return melhor || cat.padrao;
   }
   function no(tag, cls, txt){ var e = d.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
-  function responder(q){
-    q = String(q || '').trim().slice(0, 240); if (!q) return;
-    var it = achar(q); saida.textContent = '';
+  function cartao(q, resposta, it){
+    saida.textContent = '';
     saida.appendChild(no('p', 'pg-q', 'Você perguntou: ' + q));
-    saida.appendChild(no('p', 'pg-r', it.resposta));
+    saida.appendChild(no('p', 'pg-r', resposta));
     var ac = no('div', 'pg-acoes');
     if (it.urgencia) { var l = no('a', 'cta', 'Ligar 192 (SAMU)'); l.href = 'tel:192'; l.setAttribute('data-evento', 'pergunta_urgencia'); ac.appendChild(l); }
     else { var b = no('button', 'cta', it.botao || cat.botao); b.type = 'button'; b.setAttribute('data-abre', 'agendar'); b.setAttribute('data-evento', 'pergunta_whatsapp'); b.setAttribute('data-texto-wa', cat.texto + ' Minha dúvida: ' + q); ac.appendChild(b); }
-    var lp = no('button', 'pg-limpar', 'Limpar conversa'); lp.type = 'button'; lp.addEventListener('click', function(){ saida.hidden = true; saida.textContent = ''; campo.value = ''; campo.focus(); }); ac.appendChild(lp);
+    var lp = no('button', 'pg-limpar', 'Limpar conversa'); lp.type = 'button'; lp.addEventListener('click', function(){ saida.hidden = true; saida.textContent = ''; campo.value = ''; historico = []; if (tocando) tocando.pause(); campo.focus(); }); ac.appendChild(lp);
     saida.appendChild(ac); saida.appendChild(no('p', 'pg-aviso', cat.aviso));
     saida.hidden = false; campo.value = ''; campo.placeholder = 'Faça outra pergunta';
-    (window.dataLayer = window.dataLayer || []).push({ event: 'pergunta_ia', lp_template: 'elegante', pergunta_tema: it.id });
+  }
+  function pensando(q, rotulo){ saida.textContent = ''; saida.appendChild(no('p', 'pg-q', 'Você perguntou: ' + q)); saida.appendChild(no('p', 'pg-r pg-pensando', rotulo || 'Pensando na resposta')); saida.hidden = false; }
+  function porCatalogo(q){ var it = achar(q); cartao(q, it.resposta, it); evento('pergunta_ia', it.id); }
+  function chamar(rota, corpo, prazo){
+    var tempo = new Promise(function(_, nao){ setTimeout(function(){ nao(new Error('tempo')); }, prazo); });
+    var pedido = fetch(ia.url + '/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).then(function(r){ return r.ok ? r.json() : Promise.reject(new Error(String(r.status))); });
+    return Promise.race([pedido, tempo]);
+  }
+  // um só tocador, destravado no toque do microfone (o iPhone só deixa tocar som que começou num toque)
+  var SILENCIO = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  function destravar(){ try { if (!tocando) tocando = new Audio(); tocando.src = SILENCIO; var p = tocando.play(); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
+  function tocar(b64){ try { if (!tocando) tocando = new Audio(); tocando.pause(); tocando.src = 'data:audio/wav;base64,' + b64; var p = tocando.play(); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
+  function mostrar(q, r){
+    if (r.tipo === 'urgencia') { cartao(q, r.texto, { urgencia: true }); evento('pergunta_urgencia', 'urgencia'); return; }
+    var it = { botao: r.botao || (r.tipo === 'resposta' ? cat.botao : cat.padrao.botao) };
+    cartao(q, r.texto || cat.padrao.resposta, it);
+    historico.push({ p: q, r: String(r.texto || '').slice(0, 400) }); if (historico.length > 6) historico.shift();
+    evento('pergunta_ia', 'ia');
+    // voz só depois de um áudio da pessoa: o servidor manda a permissão (fala) junto da resposta
+    if (r.fala) chamar('falar', { pagina: ia.pagina, fala: r.fala }, 40000).then(function(x){ if (x && x.audio) tocar(x.audio); }, function(){});
+  }
+  function responder(q){
+    q = String(q || '').trim().slice(0, 240); if (!q) return;
+    var it = achar(q);
+    if (it.urgencia || !ia) { porCatalogo(q); return; }   // urgência nunca espera o servidor
+    pensando(q);
+    chamar('perguntar', { pagina: ia.pagina, pergunta: q, historico: historico }, 25000).then(function(r){ mostrar(q, r); }, function(){ porCatalogo(q); });
   }
   enviar.addEventListener('click', function(){ responder(campo.value); });
   campo.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); responder(campo.value); } });
   caixa.addEventListener('click', function(e){ var s = e.target.closest('[data-pergunta]'); if (s) responder(s.getAttribute('data-pergunta')); });
+
+  // voz com a IA: grava o áudio (até 30 s), o servidor transcreve, responde e devolve a resposta falada
+  if (ia && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    var gravador = null, pedacos = [], fluxo = null, limite = null;
+    var parar = function(){ if (gravador && gravador.state !== 'inactive') gravador.stop(); };
+    mic.addEventListener('click', function(){
+      if (gravador) { parar(); return; }
+      destravar();
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function(s){
+        fluxo = s; pedacos = [];
+        var tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'], tipo = '';
+        for (var i = 0; i < tipos.length; i++) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(tipos[i])) { tipo = tipos[i]; break; }
+        gravador = tipo ? new MediaRecorder(s, { mimeType: tipo }) : new MediaRecorder(s);
+        gravador.ondataavailable = function(e){ if (e.data && e.data.size) pedacos.push(e.data); };
+        gravador.onstop = function(){
+          clearTimeout(limite); fluxo.getTracks().forEach(function(t){ t.stop(); });
+          var mime = (gravador.mimeType || 'audio/webm').split(';')[0], blob = new Blob(pedacos, { type: mime }); gravador = null;
+          mic.setAttribute('aria-pressed', 'false'); campo.placeholder = 'Faça outra pergunta';
+          if (blob.size < 1200) { campo.placeholder = 'Não ouvi nada. Fale de novo ou escreva'; return; }
+          var leitor = new FileReader();
+          leitor.onload = function(){
+            var b64 = String(leitor.result).split(',')[1] || '';
+            pensando('mensagem de voz', 'Ouvindo o seu áudio');
+            chamar('ouvir', { pagina: ia.pagina, audio: b64, mime: mime, historico: historico }, 45000).then(function(r){
+              if (!r.pergunta) { cartao('mensagem de voz', 'Não consegui entender o áudio. Pode repetir ou escrever a sua pergunta?', cat.padrao); return; }
+              mostrar(r.pergunta, r);
+            }, function(){ cartao('mensagem de voz', 'Não consegui ouvir o áudio agora. Escreva a sua pergunta ou fale com a equipe pelo WhatsApp.', cat.padrao); });
+          };
+          leitor.readAsDataURL(blob);
+        };
+        gravador.start(); mic.setAttribute('aria-pressed', 'true'); campo.placeholder = 'Gravando. Toque no microfone para enviar';
+        evento('pergunta_voz', 'audio');
+        limite = setTimeout(parar, 30000);
+      }, function(){ campo.placeholder = 'Sem acesso ao microfone. Escreva a sua pergunta'; });
+    });
+    return;
+  }
+  // sem a IA: reconhecimento de voz do navegador, em pt-BR (onde não existe, o botão some e o texto continua)
   var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Rec) { d.documentElement.classList.add('sem-voz'); return; }
   var rec = null;
