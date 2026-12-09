@@ -145,11 +145,19 @@ const HTACCESS_START = [
 /** A API do start vai junto do build, igual à fonte (start/api): o publicador envia o que está em dist/start. */
 function copiarApi(st) {
   const saida = [];
-  for (const rel of ['index.php', 'lib/base.php', 'lib/assistente.php', 'lib/copia.php', 'lib/cron.php']) {
+  for (const rel of ['index.php', 'lib/base.php', 'lib/assistente.php', 'lib/identidade.php', 'lib/copia.php', 'lib/cron.php']) {
     const destino = path.join(st, 'api', rel);
     fs.mkdirSync(path.dirname(destino), { recursive: true });
     fs.copyFileSync(path.join(RAIZ, 'start', 'api', rel), destino);
     saida.push(path.relative(RAIZ, destino));
+  }
+  // todo require_once da API precisa ter ido junto (em 09/12 um arquivo novo ficou de fora e a API caiu com 500 no ar)
+  for (const rel of saida) {
+    const fonte = fs.readFileSync(path.join(RAIZ, rel), 'utf8');
+    for (const m of fonte.matchAll(/require_once __DIR__ \. '\/([a-z/]+\.php)'/g)) {
+      const alvo = path.relative(RAIZ, path.join(path.dirname(path.join(RAIZ, rel)), m[1]));
+      if (!saida.includes(alvo)) throw new Error(`build: ${rel} exige ${m[1]}, que não foi copiado para dist/start (acrescente na lista de copiarApi e no PERMITIDO do publicar_start.py)`);
+    }
   }
   return saida;
 }
