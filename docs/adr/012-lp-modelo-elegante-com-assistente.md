@@ -13,7 +13,7 @@ O Viny pediu que a página gerada no fluxo inicial use o layout novo, personaliz
 1. **LP modelo da reunião = modelo elegante em modo modelo.**
    - **Motor:** o mesmo das páginas reais (`lp-elegante.js`, `tema.html`, `segmentos.json`), com `ctx.modo = 'modelo'`.
    - **Segmento:** sai do diagnóstico (`segmentoDoDiagnostico`: nome, segmento informado e serviços em foco), com a composição principal do segmento.
-   - **Cores:** da logo do cliente. A logo é aparada da margem branca ou transparente antes de entrar na página.
+   - **Cores:** da logo do cliente. A logo é aparada da margem branca ou transparente antes de entrar na página. Desde 09/12 (ADR-014), também a identidade lida da logo: banner, letra e grafismo do símbolo.
    - **Travas da ADR-006 continuam iguais:**
      - faixa "Modelo para aprovação" e noindex;
      - formulário com `data-modelo` sem envio, telefone sem link, política com aviso;
@@ -33,7 +33,7 @@ O Viny pediu que a página gerada no fluxo inicial use o layout novo, personaliz
      - **Limites:** por visitante, por página no dia e da casa no dia.
    - **Base de cada página:** o contexto gravado na publicação (`assistente/<token>.json`, fora da pasta pública). Leva nome, segmento, cidade, serviços, endereço, convênios e diferenciais confirmados; nunca dado pessoal. No modelo, sem telefone nem convênio real.
    - **Regras fixas:**
-     - urgência responde na hora, sem IA (192 e 188);
+     - ~~urgência responde na hora, sem IA (192 e 188);~~ desde 09/12 (ADR-013), sem chamada de emergência: só a linha do CVV (188), sem IA, para quem fala em se matar;
      - nunca diagnóstico, preparo, preço, prazo ou promessa de resultado;
      - fora da base, "a equipe confirma pelo WhatsApp";
      - assistente automático, sem travessão.
@@ -48,7 +48,7 @@ O Viny pediu que a página gerada no fluxo inicial use o layout novo, personaliz
      - ouvir: `gemini-3.1-flash-lite`;
      - falar: `gemini-3.8-flash-tts`.
    - **Chave:** a do Gemini da Lis, copiada de servidor para servidor pelo `publicar_start.py` para `segredos-ia.json` (0600). Nunca impressa, nunca no git.
-4. **Na página:** sem a IA (prévia local ou falha do servidor), o campo responde pelo catálogo da ADR-011 e o microfone usa o reconhecimento de voz do navegador. Urgência nunca espera o servidor.
+4. **Na página:** sem a IA (prévia local ou falha do servidor), o campo responde pelo catálogo da ADR-011 e o microfone usa o reconhecimento de voz do navegador. A linha de apoio do CVV nunca espera o servidor (ADR-013).
 
 ## Consequências
 - O fluxo inicial entrega um link de LP modelo no ar, no layout do segmento, que a equipe abre na reunião e o cliente testa conversando com o assistente.

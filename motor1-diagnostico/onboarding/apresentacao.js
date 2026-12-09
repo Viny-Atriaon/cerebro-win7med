@@ -194,7 +194,15 @@
    * LP modelo elegante por segmento (ADR-012): o mesmo motor das páginas reais do robô 3 (lp-elegante.js), em modo modelo.
    * publicar = true: versão para o site dos modelos (mídia pelo caminho relativo e o assistente de IA ligado, ADR-011).
    */
-  function montarElegante(diag, logo, coresLogo, publicar) {
+  /** Identidade lida da logo (ADR-014) sem as cores vetadas pelo cliente: cor vetada não entra nem pela leitura da IA. */
+  function identidadeSemVetadas(ident, diag) {
+    if (!ident || typeof ident !== 'object') return null;
+    var vet = ((diag.restricoes || {}).cores_vetadas || []).map(function (v) { return String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); });
+    var o = JSON.parse(JSON.stringify(ident)), cs = o.cores || {};
+    Object.keys(cs).forEach(function (k) { if (vet.indexOf(M.familiaDeCor(cs[k])) >= 0) delete cs[k]; });
+    return o;
+  }
+  function montarElegante(diag, logo, coresLogo, publicar, identidade) {
     var E = window.LpEleganteW7, L = window.LpModeloW7, W = window.W7 || {}, el = W.lpElegante, lp = W.lp;
     if (!E || !L || !el || !el.tema || !el.perfis || !lp) return null;
     var lm = diag.lp_modelo || {}, cores = lm.cores || null;
@@ -210,9 +218,9 @@
       var d = E.dadosDoDiagnostico(diag, { L: L, logoSrc: logo || '', cores: cores, servico: lm.servico, perfil: seg.perfil });
       var comp = E.escolherComposicao(seg.chave, seg.perfil, d.v.nome, null, null, null);
       var r = E.montar(d, { modo: 'modelo', modelo: el.tema, wa: lp.wa, base: publicar ? '../../base/' : lp.base, perfil: seg.perfil, segmento: seg.chave, composicao: comp,
-        ia: publicar && el.ia ? { url: el.ia, pagina: '__W7PAGINA__' } : null });
+        identidade: identidadeSemVetadas(identidade, diag), ia: publicar && el.ia ? { url: el.ia, pagina: '__W7PAGINA__' } : null });
       if (!r.html || (publicar && L.conferir(r.html).erros.length)) return null;
-      return { html: r.html, segmento: seg.chave, contexto: E.contextoAssistente(d, { modo: 'modelo', perfil: seg.perfil }) };
+      return { html: r.html, segmento: seg.chave, identidade: !!identidade, contexto: E.contextoAssistente(d, { modo: 'modelo', perfil: seg.perfil }) };
     } catch (e) { return null; }
   }
   function modeloLocal(nb) {
@@ -220,9 +228,9 @@
     if (!L || !lp || !lp.modelo) return '';
     var lm = st.diag.lp_modelo || {}, cores = lm.cores || null;
     if (!cores && st.coresLogo && st.coresLogo.length) cores = L.paletaDaLogo(st.coresLogo, (st.diag.restricoes || {}).cores_vetadas || []);
-    var chave = [nb, st.logoCliente.length, JSON.stringify(cores)].join('|');
+    var chave = [nb, st.logoCliente.length, JSON.stringify(cores), JSON.stringify(st.identidade || null)].join('|');
     if (st.lpLocal && st.lpLocal.chave === chave) return st.lpLocal.html;
-    var el = montarElegante(st.diag, st.logoModelo || st.logoCliente, st.coresLogo, false);
+    var el = montarElegante(st.diag, st.logoModelo || st.logoCliente, st.coresLogo, false, st.identidade);
     if (el) { st.lpLocal = { chave: chave, html: el.html, elegante: true }; return el.html; }
     try {
       var v = L.variaveis(st.diag, { logo: st.logoCliente ? 'logo.png' : '', cores: cores, base: nb });
@@ -260,6 +268,21 @@
       } catch (e) { pronto(uri); }
     };
     img.onerror = function () { pronto(uri); };
+    img.src = uri;
+  }
+  /** Logo em PNG de até 640 px para a leitura da identidade (ADR-014): o Gemini não lê SVG e a logo grande pesa à toa. */
+  function logoParaLeitura(uri, pronto) {
+    if (!uri) { pronto(''); return; }
+    var img = new Image();
+    img.onload = function () {
+      try {
+        var k = Math.min(1, 640 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        pronto(cv.toDataURL('image/png'));
+      } catch (e) { pronto(''); }
+    };
+    img.onerror = function () { pronto(''); };
     img.src = uri;
   }
   /** Cores principais da logo (canvas): a mesma regra do cores_logo.py, para o modelo sair com a identidade do cliente. */
@@ -695,7 +718,7 @@
     abrir: function (diag, opcoes) {
       opcoes = opcoes || {};
       if (!st.el) st.el = montar();
-      st.diag = diag; st.ativos = opcoes.ativos || {}; st.cssLaudo = opcoes.cssLaudo || ''; st.logoCliente = opcoes.logoCliente || ''; st.mapa = null; st.lpLocal = null; st.coresLogo = []; st.logoModelo = '';
+      st.diag = diag; st.ativos = opcoes.ativos || {}; st.cssLaudo = opcoes.cssLaudo || ''; st.logoCliente = opcoes.logoCliente || ''; st.mapa = null; st.lpLocal = null; st.coresLogo = []; st.logoModelo = ''; st.identidade = opcoes.identidade || null;
       st.slides = O.slidesPara(diag); st.chave = 'w7-onb-' + M.slug((diag.cliente || {}).nome);
       clearTimeout(st.tSistema); st.tSistema = null; st.enviando = false; st.denovo = false;
       st.sistema = opcoes.sistema || null; st.urlPub = opcoes.urlModelo || '';
@@ -726,12 +749,34 @@
       else if (recuperou) toast(avisoRecuperou(origem));
     },
     fechar: fechar,
-    /** Modelo elegante pronto para publicar (start.win7.ai, ADR-012): lê as cores da logo antes, se faltarem. */
-    prepararModelo: function (diag, logo) {
+    /**
+     * Modelo elegante pronto para publicar (start.win7.ai, ADR-012): lê as cores da logo antes, se faltarem.
+     * opcoes.lerIdentidade(png, cores): a leitura da identidade da logo pelo servidor (ADR-014); falhou, a página sai só com as cores.
+     */
+    prepararModelo: function (diag, logo, opcoes) {
+      opcoes = opcoes || {};
       return new Promise(function (pronto) {
-        var montar_ = function (cs) { apararLogo(logo || '', function (l) { pronto(montarElegante(diag, l || logo || '', cs || [], true)); }); };
+        var montar_ = function (cs) {
+          apararLogo(logo || '', function (l) {
+            var fim = function (ident) {
+              if (ident && st.diag === diag) { st.identidade = ident; st.lpLocal = null; }
+              pronto(montarElegante(diag, l || logo || '', cs || [], true, ident || null));
+            };
+            if (!logo || typeof opcoes.lerIdentidade !== 'function') { fim(null); return; }
+            logoParaLeitura(l || logo, function (png) {
+              if (!png) { fim(null); return; }
+              var hex = (cs || []).map(function (c) { return typeof c === 'string' ? c : c && c.hex; }).filter(Boolean).slice(0, 6);
+              Promise.resolve(opcoes.lerIdentidade(png, hex)).then(fim, function () { fim(null); });
+            });
+          });
+        };
         if (logo && !(diag.lp_modelo && diag.lp_modelo.cores)) lerCoresLogo(logo, montar_); else montar_([]);
       });
+    },
+    /** A identidade da logo chegou do servidor (ADR-014): a prévia da página na apresentação passa a usar. */
+    definirIdentidade: function (ident) {
+      st.identidade = ident || null; st.lpLocal = null;
+      if (st.el && !st.el.hidden && st.slides && st.slides[st.i] && st.slides[st.i].id === 'pagina') desenhar(true);
     },
     /** O modelo publicado chegou (o Gerador publica em segundo plano): a tela da página passa a mostrar o link no ar. */
     definirModelo: function (url) {

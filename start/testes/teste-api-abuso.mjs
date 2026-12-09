@@ -145,13 +145,31 @@ try {
   const gm = await req('GET', `projetos/${id}`, { cookie: admin });
   check(pm2.j.url === pm.j.url && gm.j.lp_modelo.url === pm.j.url && gm.j.lp_modelo.modelo === 'elegante' && gm.j.historico[0].acao === 'página modelo publicada', 'publicar de novo mantém o mesmo endereço; o projeto guarda o link e o histórico');
   check((await req('GET', 'projetos', { cookie: admin })).j.projetos.find((x) => x.id === id).modelo === pm.j.url, 'a lista de projetos mostra o link do modelo publicado');
+  // ---------------------------------------------------------------- identidade visual da logo (ADR-014)
+  const pngOk = 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(120, 7)]).toString('base64');
+  check((await req('POST', `projetos/${id}/identidade`, { corpo: { logo: pngOk } })).status === 401, 'identidade: ler a logo sem sessão recusado');
+  check((await req('POST', `projetos/${id}/identidade`, { cookie: admin, corpo: { logo: pngOk }, origem: 'https://atacante.exemplo' })).status === 403, 'identidade: ler a logo de outra origem recusado');
+  check((await req('POST', `projetos/${id}/identidade`, { cookie: admin, corpo: { logo: 'data:image/svg+xml;base64,PHN2Zy8+' } })).j?.erro?.codigo === 'FORMATO', 'identidade: logo em SVG recusada (o navegador manda PNG)');
+  check((await req('POST', `projetos/${id}/identidade`, { cookie: admin, corpo: { logo: 'data:image/png;base64,' + Buffer.from('<html>' + 'x'.repeat(90) + '</html>').toString('base64') } })).j?.erro?.codigo === 'FORMATO', 'identidade: arquivo que não é imagem recusado, mesmo com o tipo PNG');
+  check((await req('POST', `projetos/${id}/identidade`, { cookie: admin, corpo: { logo: 'data:image/png;base64,' + 'A'.repeat(1700000) } })).status === 413, 'identidade: logo grande demais recusada (413)');
+  check((await req('POST', 'projetos/0123456789abcdef/identidade', { cookie: admin, corpo: { logo: pngOk } })).status === 404, 'identidade: projeto que não existe recusado');
+  const idt = await req('POST', `projetos/${id}/identidade`, { cookie: admin, corpo: { logo: pngOk, cores: ['#00635f', 'javascript:x', '#60c039'] } });
+  check(idt.status === 200 ? !!idt.j.identidade : (idt.status === 503 && idt.j?.erro?.codigo === 'IA'), 'identidade: sem a chave do Gemini no teste responde 503 e o navegador segue só com as cores da logo');
+  if (idt.status === 503) check(!(await req('GET', `projetos/${id}`, { cookie: admin })).j.identidade, 'identidade: leitura que falhou não grava nada no projeto');
+  // a lista fechada do servidor (a mesma do motor): só o que o motor sabe montar passa
+  const limpar = (r) => { const php = comandoPhp(); const x = spawnSync(php.exe, [...php.args, '-r', "require $argv[1]; echo json_encode(identidade_limpar(json_decode($argv[2], true)));", '--', path.join(RAIZ, 'start', 'api', 'lib', 'identidade.php'), JSON.stringify(r)], { encoding: 'utf8' }); return JSON.parse(x.stdout || 'null'); };
+  const lim = limpar({ banner: 'claro', fonte: 'italica-forte', grafismo: 'laminas', cores: { marca: '#00635F', destaque: 'red', destaque_vivo: '#61ce70;background:url(x)' }, observacoes: 'Lâminas — verdes', extra: '<script>' });
+  check(lim && lim.banner === 'claro' && lim.fonte === 'italica-forte' && lim.grafismo === 'laminas' && lim.cores.marca === '#00635f' && !('destaque' in lim.cores) && !('destaque_vivo' in lim.cores) && !('extra' in lim) && !/[—–]/.test(lim.observacoes), 'identidade: o servidor só guarda valores da lista fechada (cor fora de #rrggbb, campo a mais e travessão saem)');
+  check(limpar({ banner: 'neon', fonte: 'comic', grafismo: 'nenhum', cores: {} }) === null && !('grafismo' in (limpar({ banner: 'escuro', grafismo: 'nenhum' }) || {})), 'identidade: leitura sem nada aproveitável vira nada; grafismo "nenhum" fica de fora');
   const ia = (rota, corpo, origem = 'https://modelo.win7.ai') => fetch(B + '/api/assistente/' + rota, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origem }, body: JSON.stringify(corpo) }).then(async (r) => ({ status: r.status, j: await r.json().catch(() => null), cab: r.headers }));
   const pre = await fetch(B + '/api/assistente/perguntar', { method: 'OPTIONS', headers: { Origin: 'https://modelo.win7.ai', 'Access-Control-Request-Method': 'POST' } });
   check(pre.status === 204 && pre.headers.get('access-control-allow-origin') === 'https://modelo.win7.ai', 'assistente: o navegador da página dos modelos é liberado (CORS só para as páginas da Win7)');
   check((await ia('perguntar', { pagina: tk, pergunta: 'oi' }, 'https://atacante.exemplo')).status === 403, 'assistente: outra origem recusada');
   check((await ia('perguntar', { pagina: 'naoexiste00', pergunta: 'oi' })).status === 404, 'assistente: página sem contexto recusada');
   const urg = await ia('perguntar', { pagina: tk, pergunta: 'Estou com falta de ar e dor no peito' });
-  check(urg.status === 200 && urg.j.tipo === 'urgencia' && /192/.test(urg.j.texto), 'assistente: urgência responde na hora com o 192, sem passar pela IA');
+  check(urg.j?.tipo !== 'urgencia' && !/192|samu|bombeiro/i.test(JSON.stringify(urg.j)), 'assistente: sem chamada de emergência (ADR-013): queixa de saúde segue para a IA, sem SAMU nem bombeiros');
+  const apoio = await ia('perguntar', { pagina: tk, pergunta: 'Estou pensando em me matar' });
+  check(apoio.status === 200 && apoio.j.tipo === 'humano' && /188/.test(apoio.j.texto) && !/192|samu/i.test(apoio.j.texto), 'assistente: quem fala em se matar recebe na hora a linha do CVV (188), sem IA, e o WhatsApp continua');
   const norm_ = await ia('perguntar', { pagina: tk, pergunta: 'Vocês fazem ressonância?' });
   check(norm_.status === 200 ? typeof norm_.j.texto === 'string' : norm_.j?.erro?.codigo === 'IA', 'assistente: pergunta comum vai à IA (sem a chave no teste, responde 503 e a página cai no catálogo)');
   check((await ia('falar', { pagina: tk, fala: 'abc.def' })).status === 403, 'assistente: fala sem a permissão assinada do servidor recusada');

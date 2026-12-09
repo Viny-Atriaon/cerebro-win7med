@@ -36,15 +36,15 @@
   /** Paleta da página: cores da logo (ficha.cores) + leitura da identidade (identidade.json) + tom do segmento. */
   function paleta(f, ident, perfil) {
     var c = (f && f.cores) || {}, ic = (ident && ident.cores) || {};
-    var marca = cor(c.marca, '#1f4f7a'), escura = cor(c.marca_escura, '#14283c'), dest = cor(ic.destaque || c.destaque, '#f0aa27'), apoio = cor(c.apoio, dest);
+    var marca = cor(ic.marca, cor(c.marca, '#1f4f7a')), escura = cor(ic.marca_escura, cor(c.marca_escura, '#14283c')), dest = cor(ic.destaque || c.destaque, '#f0aa27'), apoio = cor(c.apoio, dest);
     var vivo = cor(ic.destaque_vivo, dest), profundo = cor(ic.destaque_profundo, escura);
-    var tom = perfil.tom === 'escuro' ? 'escuro' : 'claro', heroF = perfil.hero_fundo === 'claro' ? 'claro' : 'escuro';
+    var tom = perfil.tom === 'escuro' ? 'escuro' : 'claro', heroF = (ident && BANNERS.indexOf(ident.banner) >= 0 ? ident.banner : perfil.hero_fundo) === 'claro' ? 'claro' : 'escuro';
     var fundo = tom === 'escuro' ? cor(ident && ident.fundo, '#0b0b0c') : misturar('#ffffff', marca, 0.035);
     var hero = heroF === 'escuro' ? (tom === 'escuro' ? fundo : escura) : fundo;
-    var candidatas = heroF === 'escuro' ? [vivo, dest, apoio, '#ffffff'] : [dest, marca, escura, '#111111'];
+    var candidatas = heroF === 'escuro' ? [vivo, dest, apoio, ajustar(vivo, hero, 3), '#ffffff'] : [dest, ajustar(dest, hero, 3), marca, escura, '#111111'];
     var cidade = candidatas.filter(function (x) { return contraste(x, hero) >= 3; })[0];
     return { tom: tom, hero_fundo: heroF, marca: marca, marca_escura: escura, destaque: dest, destaque_vivo: vivo, destaque_fundo: profundo, apoio: apoio,
-      fundo: fundo, hero: hero, cidade: cidade, cromo_claro: cor(ic.cromo_claro, '#f1f1f3'), cromo_escuro: cor(ic.cromo_escuro, '#9b9ba1') };
+      fundo: fundo, hero: hero, cidade: cidade, titulo: heroF === 'claro' ? ajustar(marca, hero, 4.5) : '#ffffff', cromo_claro: cor(ic.cromo_claro, '#f1f1f3'), cromo_escuro: cor(ic.cromo_escuro, '#9b9ba1') };
   }
 
   // ---------------------------------------------------------------- segmento e composição
@@ -147,6 +147,69 @@
     return '';
   }
 
+
+  // ---------------------------------------------------------------- identidade da logo (ADR-014)
+  // A leitura da logo (IA do start ou identidade.json do robô 3) escolhe numa lista fechada: estilo de letra, fundo do banner
+  // e o grafismo tirado do símbolo. O segmento continua decidindo a composição (layout), as fotos e o movimento quando não há grafismo.
+  var ESTILOS_FONTE = {
+    serifada: { nome: 'serifa clássica', link: 'https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400..600&family=Outfit:wght@300..700&display=swap', titulo: '"Newsreader",Georgia,"Times New Roman",serif', peso: 440, estilo: 'normal', caixa: 'none', espaco: '-.02em', largura: '100%', texto: '"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    geometrica: { nome: 'sem serifa geométrica', link: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400..800&display=swap', titulo: '"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', peso: 700, estilo: 'normal', caixa: 'none', espaco: '-.025em', largura: '100%', texto: '"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    'italica-forte': { nome: 'sem serifa itálica e forte', link: 'https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,600..800&family=Montserrat:wght@400..700&display=swap', titulo: '"Exo 2",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', peso: 700, estilo: 'italic', caixa: 'none', espaco: '-.012em', largura: '100%', texto: '"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    arredondada: { nome: 'sem serifa arredondada', link: 'https://fonts.googleapis.com/css2?family=Nunito:wght@700..900&family=Nunito+Sans:wght@400..700&display=swap', titulo: '"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', peso: 800, estilo: 'normal', caixa: 'none', espaco: '-.015em', largura: '100%', texto: '"Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    condensada: { nome: 'condensada em caixa alta', link: 'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600..800&family=Barlow:wght@400..600&display=swap', titulo: '"Barlow Condensed","Arial Narrow",system-ui,sans-serif', peso: 700, estilo: 'normal', caixa: 'uppercase', espaco: '.005em', largura: '100%', texto: '"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' },
+    'elegante-fina': { nome: 'serifa fina e elegante', link: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500..700&family=Jost:wght@300..600&display=swap', titulo: '"Cormorant Garamond",Georgia,"Times New Roman",serif', peso: 600, estilo: 'normal', caixa: 'none', espaco: '-.01em', largura: '100%', texto: '"Jost",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif' }
+  };
+  var GRAFISMOS = { laminas: 'lâminas inclinadas, como as do símbolo', arcos: 'arcos e círculos, como os do símbolo' };
+  var BANNERS = ['claro', 'escuro'];
+  /** Só o que o motor sabe montar passa; o resto da leitura é ignorado (nunca vira HTML). */
+  function identidadeValida(i) {
+    i = i || {}; var c = i.cores || {}, o = {};
+    if (BANNERS.indexOf(texto(i.banner)) >= 0) o.banner = texto(i.banner);
+    if (ESTILOS_FONTE[texto(i.fonte)]) o.fonte = texto(i.fonte);
+    if (GRAFISMOS[texto(i.grafismo)]) o.grafismo = texto(i.grafismo);
+    if (['metalico', 'liso'].indexOf(texto(i.acabamento)) >= 0) o.acabamento = texto(i.acabamento);
+    if (i.brilhos === true) o.brilhos = true;
+    if (/^#[0-9a-f]{6}$/i.test(texto(i.fundo))) o.fundo = texto(i.fundo).toLowerCase();
+    o.cores = {};
+    ['marca', 'marca_escura', 'destaque', 'destaque_vivo', 'destaque_profundo', 'cromo_claro', 'cromo_escuro'].forEach(function (k) { if (/^#[0-9a-f]{6}$/i.test(texto(c[k]))) o.cores[k] = texto(c[k]).toLowerCase(); });
+    // logo preta, branca ou cinza: a cor neutra não vira cor da marca nem destaque (a paleta do segmento decide, como no paletaDaLogo)
+    if (o.cores.marca && neutra(o.cores.marca)) { delete o.cores.marca; delete o.cores.marca_escura; }
+    ['destaque', 'destaque_vivo', 'destaque_profundo'].forEach(function (k) { if (o.cores[k] && neutra(o.cores[k])) delete o.cores[k]; });
+    if (texto(i.logo_escura)) o.logo_escura = texto(i.logo_escura);
+    if (texto(i.observacoes)) o.observacoes = texto(i.observacoes).slice(0, 400);
+    return o;
+  }
+  /** Cor sem tom (preto, branco, cinza): saturação baixa ou quase preta. */
+  function neutra(h) { var x = rgb(h), mx = Math.max.apply(null, x) / 255, mn = Math.min.apply(null, x) / 255, l = (mx + mn) / 2, s = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)); return s < 0.18 || l < 0.08 || l > 0.96; }
+  /** Cor com contraste mínimo sobre o fundo: escurece (fundo claro) ou clareia (fundo escuro) aos poucos. */
+  function ajustar(c, fundo, alvo) {
+    var claro = lum(fundo) > 0.4, x = c;
+    for (var i = 0; i < 20 && contraste(x, fundo) < alvo; i++) x = misturar(x, claro ? '#000000' : '#ffffff', 0.06);
+    return x;
+  }
+  /** Grafismo tirado do símbolo da logo: entra no lugar do motion graphic do segmento, nas cores da marca. */
+  function grafismoHtml(g, nome) {
+    var s = sorteio(semente(nome + '·' + g)), j = function (n) { return Math.round((s() - 0.5) * n); };
+    var defs = '<defs><linearGradient id="g-gr-a" x1="0" x2="1" y1="0" y2=".4"><stop offset="0" style="stop-color:var(--destaque-vivo)"/><stop offset="1" style="stop-color:var(--marca)"/></linearGradient>' +
+      '<linearGradient id="g-gr-b" x1="0" x2="1"><stop offset="0" style="stop-color:var(--destaque-vivo);stop-opacity:.15"/><stop offset=".7" style="stop-color:var(--destaque-vivo)"/></linearGradient>' +
+      '<linearGradient id="g-gr-c" x1="0" x2="1"><stop offset="0" style="stop-color:var(--marca);stop-opacity:.1"/><stop offset="1" style="stop-color:var(--marca-escura)"/></linearGradient></defs>';
+    if (g === 'laminas') {
+      // [x, y, largura, altura, gradiente, opacidade, atraso]: três lâminas grandes como o símbolo e rastros finos embaixo
+      // arranjo aprovado pelo Viny em 09/12 (lâminas grandes abraçando o vídeo, como no site da marca)
+      var l = [[430 + j(30), 40, 520, 168, 'a', 0.95, 0.15], [250 + j(30), 236, 600, 168, 'a', 0.82, 0.3], [560 + j(20), 236, 360, 168, 'b', 0.55, 0.42],
+        [300 + j(40), 440, 470, 120, 'c', 0.5, 0.55], [150 + j(40), 452, 250, 46, 'b', 0.45, 0.68], [210 + j(40), 520, 340, 34, 'c', 0.35, 0.76], [100 + j(40), 572, 210, 26, 'b', 0.3, 0.84], [420 + j(40), 590, 260, 22, 'a', 0.25, 0.92]];
+      return '<svg class="grafismo laminas" viewBox="0 0 1000 660" aria-hidden="true">' + defs + l.map(function (x) {
+        return '<g class="gr" style="--o:' + x[5] + ';--d:' + x[6] + 's"><g transform="translate(' + x[0] + ' ' + x[1] + ') skewX(-30)"><rect width="' + x[2] + '" height="' + x[3] + '" rx="' + Math.round(x[3] * 0.42) + '" fill="url(#g-gr-' + x[4] + ')"/></g></g>';
+      }).join('') + '</svg>';
+    }
+    if (g === 'arcos') {
+      var cx = 640 + j(40), cy = 330 + j(30), a = '';
+      for (var k = 0; k < 6; k++) a += '<g class="gr" style="--o:' + (0.85 - k * 0.12).toFixed(2) + ';--d:' + (0.15 + k * 0.12).toFixed(2) + 's"><circle cx="' + cx + '" cy="' + cy + '" r="' + (90 + k * 62) + '" fill="none" stroke="url(#g-gr-' + (k % 2 ? 'c' : 'a') + ')" stroke-width="' + (k < 2 ? 26 - k * 8 : 4) + '"/></g>';
+      return '<svg class="grafismo arcos" viewBox="0 0 1000 660" aria-hidden="true">' + defs + a + '</svg>';
+    }
+    return '';
+  }
+
   // ---------------------------------------------------------------- montagem da página real
   /**
    * d: ExecucaoW7.dadosPagina(...) ({ v, real }).
@@ -155,12 +218,13 @@
    * Devolve { html, erros, avisos, decisoes }.
    */
   function montar(d, ctx) {
-    var v = d.v, r = d.real, c = r.copy || {}, perfil = ctx.perfil, comp = Object.assign({}, ctx.composicao), ident = ctx.identidade || {}, img = ctx.imagens || {};
+    var v = d.v, r = d.real, c = r.copy || {}, perfil = ctx.perfil, comp = Object.assign({}, ctx.composicao), ident = identidadeValida(ctx.identidade), img = ctx.imagens || {};
     var base = texto(ctx.base), saude = v.setor !== 'geral', decisoes = [], erros = [], avisos = [], modelo = ctx.modo === 'modelo';
     var vr = !modelo && ctx.validarReal ? ctx.validarReal(v, r) : { erros: [], avisos: [] };
     erros = erros.concat(vr.erros); avisos = avisos.concat(vr.avisos);
     if (erros.length) return { html: '', erros: erros, avisos: avisos, decisoes: decisoes };
-    var pal = paleta(ctx.ficha || { cores: v.cores }, ident, perfil), fo = perfil.fontes || {};
+    var pal = paleta(ctx.ficha || { cores: v.cores }, ident, perfil), fo = Object.assign({}, perfil.fontes || {}, ident.fonte ? ESTILOS_FONTE[ident.fonte] : {});
+    var motivo = ident.grafismo ? 'grafismo-' + ident.grafismo : perfil.motivo;
     var raizSite = texto(r.raiz), ig = r.integracoes || {}, integrado = !!(texto(ig.data_cliente) && texto(ig.data_form));
     var wa = digitos(r.whatsapp), wa55 = wa.length >= 12 ? wa : '55' + wa, tel = digitos(r.telefone);
     var pag = ctx.pagina || {}, extras = lista(pag.extras).map(norm);
@@ -197,9 +261,10 @@
       itensP.push({ id: 'convenio', palavras: ['convenio', 'plano', 'particular', 'aceita', 'cobre'].concat(modelo ? [] : ['unimed', 'amil', 'bradesco', 'sulamerica', 'cassi', 'geap', 'ipasgo', 'hapvida']).concat(convsP.map(function (n) { return norm(n).replace(/[^a-z0-9 ]/g, ' ').trim(); }).filter(Boolean)),
         resposta: modelo ? 'Na página publicada entra a lista real de convênios aceitos. A cobertura do seu plano a equipe confirma pelo WhatsApp.' : convsP.length ? 'Atendemos ' + juntar(convsP.slice(0, 8)) + (convsP.length > 8 ? ', entre outros' : '') + '. A cobertura do seu plano a equipe confirma pelo WhatsApp.' : 'A equipe confirma pelo WhatsApp se atendemos o seu convênio e como funciona o atendimento particular.', botao: 'Confirmar meu convênio no WhatsApp' });
       itensP.push({ id: 'preparo', palavras: ['preparo', 'jejum', 'preparar', 'pedido medico', 'guia', 'resultado', 'laudo', 'demora', 'prazo'], resposta: 'Orientações de preparo, documentos e prazo de resultado a equipe envia pelo WhatsApp, de acordo com o seu caso.', botao: 'Receber as orientações no WhatsApp' });
-      itensP.push({ id: 'clinico', palavras: ['dor', 'sintoma', 'remedio', 'diagnostico', 'tratamento', 'cura', 'doenca', 'normal', 'grave'], resposta: 'Por aqui não é possível avaliar sintomas nem indicar tratamento. Quem pode orientar é o profissional de saúde, no atendimento. A equipe ajuda a marcar pelo WhatsApp.', botao: 'Marcar atendimento no WhatsApp' });
-      itensP.push({ id: 'urgencia', urgencia: true, palavras: ['infarto', 'desmai', 'falta de ar', 'sangramento forte', 'convuls', 'avc', 'derrame', 'suicid', 'me matar', 'emergencia', 'socorro'], resposta: 'Em situação de emergência, ligue agora para o SAMU no 192 ou vá ao pronto-socorro mais próximo. Se precisar conversar, o CVV atende no 188.' });
+      itensP.push({ id: 'clinico', palavras: ['dor', 'sintoma', 'remedio', 'diagnostico', 'tratamento', 'cura', 'doenca', 'normal', 'grave', 'falta de ar', 'infarto', 'desmai', 'sangramento', 'convuls', 'avc', 'derrame', 'emergencia', 'socorro', 'urgente'], resposta: 'Por aqui não é possível avaliar sintomas nem indicar tratamento. Quem pode orientar é o profissional de saúde, no atendimento. A equipe ajuda a marcar pelo WhatsApp.', botao: 'Marcar atendimento no WhatsApp' });
     }
+    // sem chamada de emergência (ADR-013: quem chega veio de uma busca pelo serviço); só a linha de apoio do CVV para quem fala em se matar
+    itensP.push({ id: 'apoio', prioridade: true, palavras: ['suicid', 'me matar', 'quero morrer', 'tirar minha vida', 'me machucar'], resposta: 'Sinto muito que você esteja passando por isso. O CVV escuta 24 horas, de graça e em sigilo, pelo 188. Se quiser, a equipe também conversa com você pelo WhatsApp.', botao: 'Falar com a equipe no WhatsApp' });
     var ia = ctx.ia && texto(ctx.ia.url) && texto(ctx.ia.pagina) ? { url: texto(ctx.ia.url), pagina: texto(ctx.ia.pagina) } : null;
     var catalogo = { itens: itensP, botao: c.cta, texto: texto(c.texto_whatsapp), ia: ia, aviso: 'Resposta automática, com base nas informações desta página. A equipe confirma tudo no atendimento.',
       padrao: { id: 'outro', resposta: 'Essa eu prefiro que a equipe responda com certeza. Mande a sua pergunta pelo WhatsApp e o atendimento retorna.', botao: 'Enviar a pergunta no WhatsApp' } };
@@ -296,17 +361,17 @@
     var logoSrc = texto(r.logoSrc) || (pal.tom === 'escuro' && ctx.logo_escura ? base + ctx.logo_escura : base + r.logo);
     var banner = usaFotoBanner ? '<div class="banner-img">' + foto('banner', { prio: true }) + '</div>' : '';
     var trocas = {
-      TOM: pal.tom, HERO_FUNDO: pal.hero_fundo, HERO: comp.hero, DEP: comp.depoimentos, LOGOS: comp.logos, LOCAL_TIPO: localTipo, MOTIVO: perfil.motivo, ACABAMENTO: esc(ident.acabamento || 'liso'),
-      ASSINATURA: esc(ctx.segmento + ' · ' + assinatura(comp) + ' · ' + perfil.motivo),
+      TOM: pal.tom, HERO_FUNDO: pal.hero_fundo, HERO: comp.hero, DEP: comp.depoimentos, LOGOS: comp.logos, LOCAL_TIPO: localTipo, MOTIVO: motivo, ESTILO_TITULO: fo.estilo === 'italic' ? 'italic' : 'normal', ACABAMENTO: esc(ident.acabamento || 'liso'),
+      ASSINATURA: esc(ctx.segmento + ' · ' + assinatura(comp) + ' · ' + motivo),
       TITULO: esc(c.title), META_DESC: esc(c.description), FONTES_LINK: esc(fo.link || ''),
       PRELOAD: usaFotoBanner ? '<link rel="preload" as="image" href="' + esc(base + img.banner.arquivo) + '" fetchpriority="high">' : '',
       HEAD_EXTRA: head, BODY_INICIO: gtm ? '<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=' + gtm + '" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>' : '',
       COR_MARCA: pal.marca, COR_ESCURA: pal.marca_escura, COR_DESTAQUE: pal.destaque, COR_DESTAQUE_VIVO: pal.destaque_vivo, COR_DESTAQUE_FUNDO: pal.destaque_fundo, COR_APOIO: pal.apoio,
-      COR_CROMO_CLARO: pal.cromo_claro, COR_CROMO_ESCURO: pal.cromo_escuro, COR_FUNDO: pal.fundo, COR_HERO: pal.hero, COR_CIDADE: pal.cidade,
+      COR_CROMO_CLARO: pal.cromo_claro, COR_CROMO_ESCURO: pal.cromo_escuro, COR_FUNDO: pal.fundo, COR_HERO: pal.hero, COR_CIDADE: pal.cidade, COR_TITULO: pal.titulo,
       FONTE_TITULO: fo.titulo || 'system-ui,sans-serif', FONTE_TEXTO: fo.texto || 'system-ui,sans-serif', LARGURA_TITULO: fo.largura || '100%', PESO_TITULO: String(fo.peso || 600), CAIXA_TITULO: fo.caixa || 'none', ESPACO_TITULO: fo.espaco || '-.02em',
       NOME: esc(v.nome), LOGO_SRC: esc(logoSrc), LOGO_ALT: esc(texto(c.alt_logo) || v.nome), RT: saude && texto(r.rt) ? '<p class="rt">RT: ' + esc(r.rt) + '</p>' : '',
       FORM_ATTRS: attrs, TEL: 'tel:+55' + tel, FONE: esc(r.telefone),
-      COM_FOTO: usaFotoBanner ? ' com-foto' : '', BANNER_IMG: banner, MOTIVO_HTML: motivoHtml(perfil.motivo, v.nome), SELO: selo, BRILHO: ident.brilhos ? '<span class="brilho" aria-hidden="true"></span>' : '',
+      COM_FOTO: usaFotoBanner ? ' com-foto' : '', BANNER_IMG: banner, MOTIVO_HTML: ident.grafismo ? grafismoHtml(ident.grafismo, v.nome) : motivoHtml(perfil.motivo, v.nome), SELO: selo, BRILHO: ident.brilhos ? '<span class="brilho" aria-hidden="true"></span>' : '',
       SERVICO: esc(v.servico), CIDADE: esc(v.cidade), SUB: esc(c.subtitulo), CTA: esc(c.cta), VIDEO: video, PERGUNTA: perguntaHtml, PONTOS: pontos,
       DEPOIMENTOS: depHtml, LOGOS_SECAO: logosHtml, SERVICOS: servHtml, FAIXA: faixaHtml, LOCAL: localHtml,
       NOME_RODAPE: esc(texto(v.nome).toUpperCase()), POLITICA_HREF: esc(raizSite + 'politica-de-privacidade/'), ETIQUETA: esc(base + 'win7-etiqueta.webp'),
@@ -324,7 +389,7 @@
     if (!texto(r.logoSrc) && !texto(r.logo)) html = html.replace(/(<a class="logo"[^>]*>)<img [^>]*>/, '$1<span class="logo-nome">' + esc(v.nome) + '</span>');
     var restos = html.match(/\{\{[A-Z_0-9]+\}\}/g);
     if (restos) erros.push('Marcador sem valor no modelo elegante: ' + restos.join(', '));
-    decisoes.unshift((modelo ? 'modelo da reunião · ' : '') + 'composição ' + assinatura(comp) + ' · motion graphic ' + perfil.motivo + ' · tom ' + pal.tom + ' com banner ' + pal.hero_fundo);
+    decisoes.unshift((modelo ? 'modelo da reunião · ' : '') + 'composição ' + assinatura(comp) + ' · ' + (ident.grafismo ? 'grafismo da logo: ' + GRAFISMOS[ident.grafismo] : 'motion graphic ' + perfil.motivo) + ' · tom ' + pal.tom + ' com banner ' + pal.hero_fundo + (ident.fonte ? ' · letra da logo: ' + ESTILOS_FONTE[ident.fonte].nome : ''));
     return { html: erros.length ? '' : html, erros: erros, avisos: avisos, decisoes: decisoes, composicao: comp };
   }
 
@@ -393,10 +458,11 @@
     if (!opcoes.extras && /<section class="(servicos|paralaxe faixa-img)"/.test(corpo)) erros.push('Seção fora do padrão sem pedido.');
     if (!/<meta name="w7-modelo" content="elegante · /.test(html)) erros.push('Página sem a assinatura do modelo elegante.');
     if (!/<div class="pergunta" id="pergunta">/.test(corpo) || !/class="pg-mic"/.test(corpo) || !/id="w7-perguntas"/.test(html)) erros.push('Página sem o campo de pergunta com microfone (ADR-011).');
+    if (/tel:19[23]|\bsamu\b|bombeiro/i.test(html.replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+/g, ''))) erros.push('Chamada de emergência (SAMU ou bombeiros) na página: fora do padrão desde 09/12 (ADR-013).');
     return { erros: erros };
   }
 
   raiz.LpEleganteW7 = { VERSAO: VERSAO, HEROS: HEROS, DEPS: DEPS, LOGOS: LOGOS, LOCAIS: LOCAIS, MOTIVOS: MOTIVOS,
-    norm: norm, contraste: contraste, paleta: paleta, escolherSegmento: escolherSegmento, escolherComposicao: escolherComposicao, assinatura: assinatura, motivoHtml: motivoHtml, montar: montar, conferir: conferir,
+    norm: norm, contraste: contraste, paleta: paleta, escolherSegmento: escolherSegmento, escolherComposicao: escolherComposicao, assinatura: assinatura, motivoHtml: motivoHtml, grafismoHtml: grafismoHtml, identidadeValida: identidadeValida, ESTILOS_FONTE: ESTILOS_FONTE, GRAFISMOS: GRAFISMOS, montar: montar, conferir: conferir,
     blocos: blocos, dadosDoDiagnostico: dadosDoDiagnostico, segmentoDoDiagnostico: segmentoDoDiagnostico, contextoAssistente: contextoAssistente };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

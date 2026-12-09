@@ -4,6 +4,7 @@
 //   /api/saude · /api/sessao · /api/eu · /api/entrar · /api/sair · /api/senha · /api/convite/ver · /api/convite/aceitar
 //   /api/projetos (lista e salvar diagnóstico) · /api/projetos/<id> · .../onboarding · .../mapa · .../pasta · .../arquivar
 //   /api/projetos/<id>/modelo (publica a LP modelo elegante em modelo.win7.ai, ADR-012)
+//   /api/projetos/<id>/identidade (lê a identidade visual da logo com o Gemini, ADR-014)
 //   /api/assistente/perguntar · /ouvir · /falar (abertas, chamadas das páginas: o assistente do Gemini, ADR-012)
 //   /api/pastas (lista e criar) · /api/pastas/<id>/renomear · /api/pastas/<id>/apagar (só vazia)
 //   /api/equipe · /api/equipe/convites · /api/equipe/convites/cancelar · /api/equipe/situacao
@@ -11,6 +12,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/lib/base.php';
 require_once __DIR__ . '/lib/assistente.php';
+require_once __DIR__ . '/lib/identidade.php';
 
 set_exception_handler(function (Throwable $e) {
     registrar('erro', 'excecao', ['mensagem' => mb_substr($e->getMessage(), 0, 300), 'linha' => $e->getLine()]);
@@ -367,7 +369,7 @@ if ($metodo === 'POST' && $caminho === '/api/projetos') {
     enviar(200, $r);
 }
 
-if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquivar|modelo))?$#', $caminho, $m)) {
+if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquivar|modelo|identidade))?$#', $caminho, $m)) {
     [$tudo, $id] = $m; $parte = $m[2] ?? '';
     if ($metodo === 'GET' && $parte === '') {
         $p = ler_projeto($id);
@@ -414,6 +416,8 @@ if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquiva
         if (!$ok) erro(404, 'PROJETO', 'Projeto não encontrado.');
         enviar(200, ['ok' => true, 'pasta' => $pasta]);
     }
+    // identidade visual da logo (ADR-014): o Gerador pede antes de montar a página modelo
+    if ($metodo === 'POST' && $parte === 'identidade') rota_identidade($id, $s);
     // LP modelo da reunião (ADR-012): o Gerador monta no navegador, o servidor confere as travas e publica em modelo.win7.ai
     if ($metodo === 'POST' && $parte === 'modelo') {
         if (!cabe('modelo:' . $s['email'], 40, 3600000)) erro(429, 'LIMITE', 'Muitas publicações seguidas. Espere alguns minutos.');

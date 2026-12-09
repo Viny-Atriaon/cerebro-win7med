@@ -52,11 +52,19 @@
       var id = estado.projeto.id;
       if (estado.publicandoModelo) return estado.publicandoModelo;
       mostrarModelo('Publicando a página modelo...', '');
-      return (estado.publicandoModelo = window.OnboardingDeck.prepararModelo(estado.dados, estado.logoCliente).then(function (m) {
+      // identidade visual da logo (ADR-014): o servidor lê com o Gemini e guarda; falhou, a página sai só com as cores da logo
+      var lerIdentidade = function (png, cores) {
+        return api('POST', 'projetos/' + id + '/identidade', { logo: png, cores: cores }).then(function (r) {
+          if (estado.projeto && estado.projeto.id === id) estado.projeto.identidade = r.identidade || null;
+          if (r.identidade && window.OnboardingDeck.definirIdentidade) window.OnboardingDeck.definirIdentidade(r.identidade);
+          return r.identidade || null;
+        }, function () { return null; });
+      };
+      return (estado.publicandoModelo = window.OnboardingDeck.prepararModelo(estado.dados, estado.logoCliente, { lerIdentidade: lerIdentidade }).then(function (m) {
         if (!m) { mostrarModelo('A página modelo deste segmento ainda não tem layout elegante: a apresentação usa o modelo anterior.', ''); return ''; }
         return api('POST', 'projetos/' + id + '/modelo', { html: m.html, contexto: m.contexto, segmento: m.segmento }).then(function (r) {
           if (estado.projeto && estado.projeto.id === id) estado.projeto.modelo = r.url;
-          mostrarModelo('Página modelo no ar, com o layout do segmento e o assistente de IA (texto e áudio), às ' + hora() + ':', 'ok', r.url);
+          mostrarModelo('Página modelo no ar, com ' + (m.identidade ? 'a identidade visual da logo, ' : '') + 'o layout do segmento e o assistente de IA (texto e áudio), às ' + hora() + ':', 'ok', r.url);
           if (window.OnboardingDeck.definirModelo) window.OnboardingDeck.definirModelo(r.url);
           return r.url;
         });
@@ -195,7 +203,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1500);
   });
   function apresentar(respostasServidor) {
-    window.OnboardingDeck.abrir(estado.dados, { ativos: W7.ativos, cssLaudo: W7.cssLaudo, logoCliente: estado.logoCliente, sistema: sistema ? sistema.opcoesDeck(respostasServidor) : null, urlModelo: (estado.projeto && estado.projeto.modelo) || '' });
+    window.OnboardingDeck.abrir(estado.dados, { ativos: W7.ativos, cssLaudo: W7.cssLaudo, logoCliente: estado.logoCliente, sistema: sistema ? sistema.opcoesDeck(respostasServidor) : null, urlModelo: (estado.projeto && estado.projeto.modelo) || '', identidade: (estado.projeto && estado.projeto.identidade) || null });
   }
   $('apresentar').addEventListener('click', function () {
     if (!estado.dados || !window.OnboardingDeck) return;
@@ -256,7 +264,7 @@
   if (idProjeto) {
     $('dados').value = ''; sistema.situacao('Abrindo o projeto salvo...', '');
     sistema.api('GET', 'projetos/' + idProjeto + (nVersao !== undefined && nVersao !== null ? '?versoes=1' : '')).then(function (p) {
-      estado.projeto = { id: p.id, modelo: p.lp_modelo && p.lp_modelo.modelo === 'elegante' ? p.lp_modelo.url : '' }; estado.logoCliente = p.logo || '';
+      estado.projeto = { id: p.id, modelo: p.lp_modelo && p.lp_modelo.modelo === 'elegante' ? p.lp_modelo.url : '', identidade: p.identidade || null }; estado.logoCliente = p.logo || '';
       if (estado.projeto.modelo) sistema.mostrarModelo('Página modelo no ar (publicada em ' + dia(p.lp_modelo.publicado_em) + '):', 'ok', estado.projeto.modelo);
       sistema.carregarPastas(p.pasta || '');
       // "Abrir esta versão" (Histórico, na aba Projetos): mostra a versão antiga; Salvar no sistema volta o projeto para ela

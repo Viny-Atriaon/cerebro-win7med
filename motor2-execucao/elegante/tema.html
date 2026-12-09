@@ -32,12 +32,14 @@
   --fundo:{{COR_FUNDO}};
   --hero-bg:{{COR_HERO}};
   --h-cidade:{{COR_CIDADE}};
+  --h-titulo:{{COR_TITULO}};
   --fonte-titulo:{{FONTE_TITULO}};
   --fonte-texto:{{FONTE_TEXTO}};
   --largura-titulo:{{LARGURA_TITULO}};
   --peso-titulo:{{PESO_TITULO}};
   --caixa-titulo:{{CAIXA_TITULO}};
   --espaco-titulo:{{ESPACO_TITULO}};
+  --estilo-titulo:{{ESTILO_TITULO}};
   --verde:#0F8F42;
   --verde-hover:#0B7A37;
   --wa:#25D366;
@@ -60,7 +62,7 @@ a{color:inherit}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--h-cidade);outline-offset:3px;border-radius:6px}
 .wrap{width:min(1200px,100% - 48px);margin-inline:auto}
-.titulo{font-family:var(--fonte-titulo);font-stretch:var(--largura-titulo);font-weight:var(--peso-titulo);text-transform:var(--caixa-titulo);letter-spacing:var(--espaco-titulo);text-wrap:balance}
+.titulo{font-family:var(--fonte-titulo);font-style:var(--estilo-titulo);font-stretch:var(--largura-titulo);font-weight:var(--peso-titulo);text-transform:var(--caixa-titulo);letter-spacing:var(--espaco-titulo);text-wrap:balance}
 
 /* Topo */
 .topo{position:relative;z-index:5;background:var(--fundo);border-bottom:1px solid var(--linha)}
@@ -68,7 +70,7 @@ button{font:inherit;color:inherit}
 .marca{display:grid;gap:5px;margin-right:auto;min-width:0}
 .logo{display:block;height:58px;text-decoration:none}
 .logo img{height:100%;width:auto;max-width:240px;object-fit:contain;object-position:left center}
-.logo-nome{display:flex;align-items:center;height:100%;max-width:320px;font-family:var(--fonte-titulo);font-weight:600;font-size:22px;line-height:1.1;color:var(--marca-escura);text-decoration:none}
+.logo-nome{display:flex;align-items:center;height:100%;max-width:320px;font-family:var(--fonte-titulo);font-style:var(--estilo-titulo);font-weight:600;font-size:22px;line-height:1.1;color:var(--marca-escura);text-decoration:none}
 [data-tom=escuro] .logo-nome{color:#fff}
 .rt{font-size:12px;color:var(--texto)}
 .topo-form{display:flex;align-items:center;height:48px;padding:4px 4px 4px 16px;border:1px solid var(--linha);border-radius:999px;background:var(--card)}
@@ -158,6 +160,15 @@ h1 .cidade{color:var(--h-cidade)}
 .video .selo-video{position:absolute;top:14px;right:14px}
 
 /* ---------- Motion graphics (um por segmento) ---------- */
+/* grafismo tirado do símbolo da logo (ADR-014): entra no lugar do motion graphic do segmento */
+.grafismo{position:absolute;right:-3%;top:50%;width:min(1000px,74%);height:auto;transform:translateY(-50%);overflow:visible}
+[data-hero=editorial] .grafismo{right:-12%;top:auto;bottom:-6%;width:min(900px,70%);transform:none}
+[data-hero=painel] .grafismo{right:-8%;width:min(860px,62%)}
+.grafismo .gr{opacity:var(--o)}
+[data-motivo^=grafismo] .motivo{-webkit-mask-image:none;mask-image:none}
+[data-motivo^=grafismo][data-hero-fundo=claro] .hero-fundo::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,var(--hero-bg) 30%,color-mix(in oklab,var(--hero-bg) 70%,transparent) 48%,transparent 66%);pointer-events:none}
+[data-motivo^=grafismo] .motivo{z-index:0}
+[data-hero-fundo=claro][data-motivo^=grafismo] h1{color:var(--h-titulo)}
 /* rastro (automotivo) */
 .rastros i{position:absolute;left:0;top:var(--y);width:var(--w);height:var(--h,1px);border-radius:2px;background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--c) 30%,transparent) 55%,var(--c) 92%,#fff);opacity:0;transform:translateX(-100%)}
 .carroceria{position:absolute;right:-6%;bottom:4%;width:min(1350px,118%);height:auto;overflow:visible}
@@ -359,7 +370,7 @@ dialog[open]{display:flex;flex-direction:column}
 .pg-resposta .pg-q{font-size:14px;color:#6b7280}
 .pg-resposta .pg-r{margin-top:8px;font-size:17px;line-height:1.55}
 .pg-resposta .pg-acoes{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:18px}
-.pergunta .pg-resposta .cta{animation:none;text-decoration:none;margin-top:0;min-height:50px;font-size:16px;white-space:normal}   /* mais forte que .hero .cta: o botão da resposta (e o 192) aparece na hora, sem a entrada do banner */
+.pergunta .pg-resposta .cta{animation:none;text-decoration:none;margin-top:0;min-height:50px;font-size:16px;white-space:normal}   /* mais forte que .hero .cta: o botão da resposta aparece na hora, sem a entrada do banner */
 .pg-resposta .pg-limpar{border:0;background:none;font:inherit;font-size:14.5px;color:#4b5563;text-decoration:underline;cursor:pointer;min-height:44px}
 .pg-resposta .pg-aviso{margin-top:14px;font-size:12.5px;color:#6b7280}
 @media (max-width:640px){.pergunta{margin-top:32px}.pg-campo{padding-left:18px}.pg-campo input{font-size:16px}.pg-resposta{padding:18px}}
@@ -385,6 +396,8 @@ dialog[open]{display:flex;flex-direction:column}
   .rastros i{animation:passa var(--t) linear var(--d) infinite}
   .traco-anima{stroke-dasharray:1;stroke-dashoffset:1;animation:traco 2.2s var(--meio) var(--d,.2s) forwards}
   .moleculas{animation:respira 9s ease-in-out 2.4s infinite alternate}
+  .grafismo .gr{animation:lamina 1.3s var(--suave) var(--d,.2s) both}
+  .grafismo{animation:deriva 16s ease-in-out 2.4s infinite alternate}
   .moleculas circle{animation:surge .6s var(--d,.4s) both}
   .moleculas circle.n2{animation:surge .6s var(--d,.4s) both,pulsa 3.2s ease-in-out var(--d,.4s) infinite}
   .faisca{animation:brilha 5.5s var(--d,1s) ease-in-out infinite}
@@ -409,6 +422,8 @@ dialog[open]{display:flex;flex-direction:column}
   @keyframes traco{to{stroke-dashoffset:0}}
   @keyframes brilha{0%,82%,100%{opacity:0;transform:scale(.2) rotate(0)}88%{opacity:1;transform:scale(1) rotate(45deg)}94%{opacity:0;transform:scale(.3) rotate(90deg)}}
   @keyframes respira{to{transform:translate(-10px,8px) rotate(1.5deg)}}
+  @keyframes lamina{from{opacity:0;transform:translateX(80px)}}
+  @keyframes deriva{to{translate:-16px 6px}}
   @keyframes pulsa{0%,100%{opacity:1}50%{opacity:.35}}
   @keyframes desliza{to{transform:translateX(-50%)}}
   @keyframes onda{to{transform:translateY(14px)}}
@@ -452,6 +467,7 @@ dialog[open]{display:flex;flex-direction:column}
   [data-hero=painel] .hero-fundo.com-foto::after{background:linear-gradient(180deg,var(--hero-bg) 56%,color-mix(in oklab,var(--hero-bg) 40%,transparent) 70%,transparent 90%)}
   [data-hero=painel] .midia{margin:0;width:100%;justify-self:stretch}
   .carroceria{width:150%;right:-30%;bottom:22%}
+  [data-motivo^=grafismo] .grafismo,[data-motivo^=grafismo][data-hero] .grafismo{width:min(620px,72%);right:-14%;top:2%;bottom:auto;transform:none}
   .depoimentos .wrap,[data-dep] .depoimentos .wrap{grid-template-columns:1fr;gap:36px}
   [data-dep=leque] .deps{order:0}
   .rodape .wrap{flex-direction:column;align-items:center;text-align:center}
@@ -479,6 +495,8 @@ dialog[open]{display:flex;flex-direction:column}
   .pg-acoes .cta{order:0}
   .cta{font-size:16px;padding:0 18px;gap:10px}
   .cta svg{width:20px;height:20px}
+  [data-motivo^=grafismo] .grafismo,[data-motivo^=grafismo][data-hero] .grafismo{width:84%;right:-30%;top:0;bottom:auto;transform:none}
+  [data-motivo^=grafismo][data-hero-fundo=claro] .hero-fundo::before{background:linear-gradient(90deg,var(--hero-bg) 34%,color-mix(in oklab,var(--hero-bg) 55%,transparent) 70%,transparent)}
   .pontos,[data-hero=editorial] .pontos{order:6;margin-top:6px;grid-template-columns:1fr;border-top:0;background:none}
   .pontos li{padding:12px 0;border-top:1px solid var(--h-linha)}
   .pontos li+li{padding-left:0;border-left:0}
@@ -486,6 +504,7 @@ dialog[open]{display:flex;flex-direction:column}
   .motivo,[data-hero] .motivo{-webkit-mask-image:linear-gradient(180deg,transparent 30%,#000 75%);mask-image:linear-gradient(180deg,transparent 30%,#000 75%)}
   .carroceria{width:210%;right:-62%;bottom:17%;opacity:.75}
   .hero .motivo{--px:86%;--py:78%}
+  body[data-motivo^=grafismo] .motivo{-webkit-mask-image:none;mask-image:none;opacity:.5}
   .moleculas,[data-hero=editorial] .moleculas{width:120%;left:auto;right:-30%;top:auto;bottom:6%;transform:none}
   .pulso{top:auto;bottom:16%}
   .video{border-radius:14px}
@@ -723,10 +742,10 @@ dialog[open]{display:flex;flex-direction:column}
 </script>
 <script>
 (function(){
-  /* Campo de pergunta (ADR-011). Urgência e catálogo respondem na própria página com os dados confirmados.
+  /* Campo de pergunta (ADR-011). O catálogo responde na própria página com os dados confirmados.
      Com a IA ligada (catálogo.ia), a pergunta vai ao assistente do Gemini no servidor da Win7: texto responde em texto,
      áudio é transcrito e responde em texto e em voz. Se o servidor falhar ou demorar, a página responde pelo catálogo.
-     Toda resposta leva ao formulário de WhatsApp, menos urgência (192 e 188). */
+     Toda resposta leva ao formulário de WhatsApp, sem exceção e sem chamada de emergência (ADR-013). */
   var d = document, caixa = d.getElementById('pergunta'), dados = d.getElementById('w7-perguntas'); if (!caixa || !dados) return;
   var cat; try { cat = JSON.parse(dados.textContent); } catch (e) { return; }
   var enviar = caixa.querySelector('.pg-enviar'), campo = caixa.querySelector('input'), mic = caixa.querySelector('.pg-mic'), saida = caixa.querySelector('.pg-resposta');
@@ -735,7 +754,7 @@ dialog[open]{display:flex;flex-direction:column}
   function evento(nome, tema){ (window.dataLayer = window.dataLayer || []).push({ event: nome, lp_template: 'elegante', pergunta_tema: tema || '' }); }
   function achar(q){
     var n = ' ' + norm(q) + ' ', melhor = null, pontos = 0;
-    cat.itens.forEach(function(it){ var p = 0; it.palavras.forEach(function(w){ if (n.indexOf(' ' + w) >= 0) p += w.length; }); if (it.urgencia && p) p += 1000; if (p > pontos) { pontos = p; melhor = it; } });
+    cat.itens.forEach(function(it){ var p = 0; it.palavras.forEach(function(w){ if (n.indexOf(' ' + w) >= 0) p += w.length; }); if (it.prioridade && p) p += 1000; if (p > pontos) { pontos = p; melhor = it; } });
     return melhor || cat.padrao;
   }
   function no(tag, cls, txt){ var e = d.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
@@ -744,8 +763,7 @@ dialog[open]{display:flex;flex-direction:column}
     saida.appendChild(no('p', 'pg-q', 'Você perguntou: ' + q));
     saida.appendChild(no('p', 'pg-r', resposta));
     var ac = no('div', 'pg-acoes');
-    if (it.urgencia) { var l = no('a', 'cta', 'Ligar 192 (SAMU)'); l.href = 'tel:192'; l.setAttribute('data-evento', 'pergunta_urgencia'); ac.appendChild(l); }
-    else { var b = no('button', 'cta', it.botao || cat.botao); b.type = 'button'; b.setAttribute('data-abre', 'agendar'); b.setAttribute('data-evento', 'pergunta_whatsapp'); b.setAttribute('data-texto-wa', cat.texto + ' Minha dúvida: ' + q); ac.appendChild(b); }
+    var b = no('button', 'cta', it.botao || cat.botao); b.type = 'button'; b.setAttribute('data-abre', 'agendar'); b.setAttribute('data-evento', 'pergunta_whatsapp'); b.setAttribute('data-texto-wa', cat.texto + ' Minha dúvida: ' + q); ac.appendChild(b);
     var lp = no('button', 'pg-limpar', 'Limpar conversa'); lp.type = 'button'; lp.addEventListener('click', function(){ saida.hidden = true; saida.textContent = ''; campo.value = ''; historico = []; if (tocando) tocando.pause(); campo.focus(); }); ac.appendChild(lp);
     saida.appendChild(ac); saida.appendChild(no('p', 'pg-aviso', cat.aviso));
     saida.hidden = false; campo.value = ''; campo.placeholder = 'Faça outra pergunta';
@@ -762,7 +780,6 @@ dialog[open]{display:flex;flex-direction:column}
   function destravar(){ try { if (!tocando) tocando = new Audio(); tocando.src = SILENCIO; var p = tocando.play(); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
   function tocar(b64){ try { if (!tocando) tocando = new Audio(); tocando.pause(); tocando.src = 'data:audio/wav;base64,' + b64; var p = tocando.play(); if (p && p.catch) p.catch(function(){}); } catch (e) {} }
   function mostrar(q, r){
-    if (r.tipo === 'urgencia') { cartao(q, r.texto, { urgencia: true }); evento('pergunta_urgencia', 'urgencia'); return; }
     var it = { botao: r.botao || (r.tipo === 'resposta' ? cat.botao : cat.padrao.botao) };
     cartao(q, r.texto || cat.padrao.resposta, it);
     historico.push({ p: q, r: String(r.texto || '').slice(0, 400) }); if (historico.length > 6) historico.shift();
@@ -773,7 +790,7 @@ dialog[open]{display:flex;flex-direction:column}
   function responder(q){
     q = String(q || '').trim().slice(0, 240); if (!q) return;
     var it = achar(q);
-    if (it.urgencia || !ia) { porCatalogo(q); return; }   // urgência nunca espera o servidor
+    if (it.prioridade || !ia) { porCatalogo(q); return; }   // a linha de apoio (CVV) responde na hora, sem esperar o servidor
     pensando(q);
     chamar('perguntar', { pagina: ia.pagina, pergunta: q, historico: historico }, 25000).then(function(r){ mostrar(q, r); }, function(){ porCatalogo(q); });
   }

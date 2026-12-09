@@ -182,6 +182,22 @@ check(pAuto.fundo === '#000000' && pAuto.hero === '#000000' && E.contraste(pAuto
 const agenteE = ler(path.join(RAIZ, 'agente', 'AGENTE-EXECUCAO-WIN7MED.md'));
 check(['identidade.json', 'creditos.json', 'marcas.json', 'composicao.json', 'segmentos.json', 'extras', 'plano.segmento'].every((k) => agenteE.includes(k)) && E.HEROS.concat(E.DEPS, E.LOGOS, E.MOTIVOS).every((k) => agenteE.includes('`' + k + '`')), 'agente do robô 3 descreve a etapa criativa e as composições do modelo elegante');
 
+// identidade da logo (ADR-014): banner, letra e grafismo do símbolo, sempre de uma lista fechada
+const identSc = { banner: 'claro', fonte: 'italica-forte', grafismo: 'laminas', cores: { marca: '#00635f', marca_escura: '#013634', destaque: '#60c039', destaque_vivo: '#61ce70' }, extra: '<script>' };
+const eId = elegante(0, { ctx: { identidade: identSc } });
+check(eId.html && E.conferir(eId.html).erros.length === 0 && L.conferirReal(eId.html, { publicar: true }).erros.length === 0 && /data-hero-fundo="claro"/.test(eId.html) && /data-motivo="grafismo-laminas"/.test(eId.html) && /<svg class="grafismo laminas"/.test(eId.html) && /family=Exo\+2/.test(eId.html) && /--estilo-titulo:italic/.test(eId.html) && !/<script>/.test(eId.html.replace(/<script[^>]*>/g, '')) && /grafismo da logo/.test(eId.decisoes.join(' ')), 'identidade da logo na página: banner claro, letra itálica e as lâminas do símbolo no lugar do motion graphic do segmento');
+const pId = E.paleta(ficha, E.identidadeValida(identSc), segs['saude-imagem']);
+check(pId.hero_fundo === 'claro' && pId.marca === '#00635f' && E.contraste(pId.titulo, pId.hero) >= 4.5 && E.contraste(pId.cidade, pId.hero) >= 3, 'cores da identidade da logo com contraste: título 4,5:1 e cidade 3:1 sobre o banner claro');
+const idRuim = E.identidadeValida({ banner: 'neon', fonte: 'comic', grafismo: '<svg onload=x>', cores: { marca: 'red', destaque: '#12345' }, fundo: 'url(x)' });
+check(!idRuim.banner && !idRuim.fonte && !idRuim.grafismo && !idRuim.fundo && Object.keys(idRuim.cores).length === 0, 'identidade fora da lista fechada é ignorada pelo motor (nada vira HTML)');
+const idPreta = E.identidadeValida({ banner: 'claro', fonte: 'arredondada', cores: { marca: '#222520', marca_escura: '#111210', destaque: '#222520', destaque_vivo: '#42463e' } });
+check(idPreta.fonte === 'arredondada' && Object.keys(idPreta.cores).length === 0 && E.identidadeValida({ cores: { marca: '#00635f', destaque: '#9a9a9a' } }).cores.marca === '#00635f', 'logo preta ou cinza: a cor neutra da leitura fica de fora e a paleta do segmento decide');
+const phpId = ler(path.join(RAIZ, 'start', 'api', 'lib', 'identidade.php'));
+check(Object.keys(E.ESTILOS_FONTE).every((k) => phpId.includes("'" + k + "'") && agenteE.includes('`' + k + '`')) && Object.keys(E.GRAFISMOS).every((k) => phpId.includes("'" + k + "'") && agenteE.includes('`' + k + '`')), 'a lista fechada da identidade é a mesma no motor, no servidor do start e no agente do robô 3');
+// sem chamada de emergência (ADR-013): toda resposta leva ao WhatsApp; só a linha de apoio do CVV para quem fala em se matar
+const catE0 = JSON.parse((/<script type="application\/json" id="w7-perguntas">([\s\S]*?)<\/script>/.exec(e0.html) || [])[1] || '{}');
+check(!/tel:19[23]|\bsamu\b|bombeiro/i.test(e0.html) && !(catE0.itens || []).some((x) => x.urgencia || x.id === 'urgencia') && (catE0.itens || []).some((x) => x.id === 'apoio' && /188/.test(x.resposta)) && E.conferir(e0.html.replace('</body>', '<a href="tel:192">SAMU</a></body>')).erros.some((x) => x.includes('ADR-013')) && !E.conferir(e0.html.replace('</body>', '<img alt="" src="data:image/png;base64,AAAA/SAMU/bombeiroAA=="></body>')).erros.some((x) => x.includes('ADR-013')), 'assistente sem SAMU nem bombeiros: só a linha do CVV (188) para quem fala em se matar, e a conferência reprova chamada de emergência');
+
 // ---------------------------------------------------------------- coerência agente x motor
 const agente = ler(path.join(RAIZ, 'agente', 'AGENTE-EXECUCAO-WIN7MED.md'));
 const chaves = ['w7-ficha', 'w7-plano', 'title', 'description', 'subtitulo', 'pontos', 'cta', 'texto_whatsapp', 'legenda_video', 'conv_titulo', 'dep_titulo', 'alt_poster', 'alt_logo', 'integracoes.json', 'previa.win7.ai']

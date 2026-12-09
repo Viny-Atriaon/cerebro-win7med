@@ -1,9 +1,27 @@
 # ESTADO — Cérebro Win7 Med
-> Atualizado em: 09/12/2026 · Fase atual: LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
+> Atualizado em: 09/12/2026 · Fase atual: LP modelo com a identidade visual lida da logo (ADR-014) e assistente sem chamada de emergência (ADR-013); LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
 > Teste de validade: uma sessão nova retoma o trabalho lendo SÓ AGENTS.md + este arquivo.
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **Identidade da logo no processo inicial e assistente sem chamada de emergência (09/12 noite, ADR-013 e ADR-014, pedidos do Viny):**
+  - **Identidade (ADR-014):** a LP modelo do cliente de exames de imagem do teste saía com banner escuro, letra serifada e o desenho de mapa do segmento, longe da marca (verde e petróleo sobre branco, nome em itálico forte, símbolo de lâminas inclinadas).
+    - **Motor:** lê agora, numa lista fechada, o fundo do banner, o estilo de letra (seis pares de fontes) e o grafismo do símbolo (`laminas` ou `arcos`, no lugar do motion graphic do segmento). Também as cores da marca, com contraste garantido e sem cor neutra nem vetada.
+    - **Start:** o Gerador pede a leitura antes de montar a LP modelo (`POST /api/projetos/<id>/identidade`, Gemini com esquema fechado, guardada no projeto pelo hash da logo). Falhou, sai só com as cores da logo.
+    - **Robô 3:** `identidade.json` com os mesmos campos; o teste reprova se as listas do motor, do servidor e do agente divergirem.
+    - **Página do teste:** refeita com a identidade e republicada no mesmo endereço. O Viny aprovou o arranjo das lâminas grandes abraçando o vídeo; no tablet elas ficam ao lado do título e no celular no canto, sem cobrir o texto.
+  - **Sem chamada de emergência (ADR-013):** quem chega veio de uma busca pelo serviço. Saíram o item de urgência, o botão Ligar 192 e o tipo `urgencia` do servidor.
+    - Queixa de saúde vira "por aqui não é possível avaliar" e WhatsApp.
+    - Fica só o CVV (188), sem IA e com o WhatsApp junto, para quem fala em se matar (o Viny pode pedir para tirar).
+    - A conferência reprova página com 192, SAMU ou bombeiro.
+  - **Arquivos:**
+    - `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/elegante/tema.html`;
+    - `start/api/lib/identidade.php` (novo), `start/api/lib/assistente.php`, `start/api/index.php`, `scripts/publicar_start.py`;
+    - `motor1-diagnostico/onboarding/apresentacao.js`, `motor1-diagnostico/gerador/gerador.js`;
+    - `start/testes/teste-api-abuso.mjs`, `motor2-execucao/scripts/teste-robo3.mjs`, `agente/AGENTE-EXECUCAO-WIN7MED.md`;
+    - ADR-013, ADR-014, notas nas ADR-011 e 012, `AGENTS.md`.
+  - **Para voltar:** `git revert` do commit deste PR (o anterior é o complemento do PR-030) e `npm run publicar:start`.
+  - **Estado verificado neste ponto:** ver PR-031 no ledger.
 - **LP modelo elegante com assistente de IA no fluxo inicial (09/12, ADR-012, pedido do Viny):** no primeiro teste da equipe com um cliente real de exames de imagem, a LP modelo não subia.
   - **Causa:** a Análise do start montava a LP só no navegador, com o template antigo, e nunca publicava.
   - **Layout:** a LP modelo agora sai do modelo elegante do segmento (o mesmo motor do robô 3, em modo modelo, com as travas da ADR-006), com as cores da logo e a logo aparada.
@@ -48,7 +66,7 @@
   - Commit `487816f`, PR-030.
 - **Toda página sai inteligente (08/12, ADR-011, decisão do Viny e do Alan):** o modelo elegante agora leva, dentro do banner, o campo de pergunta com texto e microfone, e a resposta aparece na própria página.
   - **Onde:** bloco `{{PERGUNTA}}` em `motor2-execucao/elegante/tema.html`, catálogo montado em `motor2-execucao/motor/lp-elegante.js` só com dado confirmado da página.
-  - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.
+  - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); ~~urgência em saúde mostra 192 e 188~~ (desde 09/12, ADR-013: sem SAMU nem bombeiros, só o CVV 188 para quem fala em se matar); preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.
   - **Conferido:** `npm test` (robô 3 com 74 checagens) e o cliente de exemplo no navegador em 375, 768 e 1440 px: sem rolagem lateral, sem erro de console, resposta na página, botão abrindo o formulário.
   - **Não feito:** `entregas --padrao` e a LP modelo da reunião seguem sem o campo. IA generativa, voz pelo servidor e painel continuam fora deste repositório. Nenhuma página de cliente foi remontada nem republicada.
   - Commit `c960af8`, PR-028.
@@ -118,13 +136,15 @@
 - **Servidor e DNS:** `servidor/cpanel.py`, `servidor/cloudflare.py` (token em `.segredos/credenciais.env`, fora do git; INSTALAR.md).
 
 ## Decisões desta sessão (já gravadas em ADR)
+- 09/12: identidade visual da logo lida no processo inicial e aplicada na página (banner, letra, grafismo do símbolo e cores), numa lista fechada (ADR-014).
+- 09/12: nenhuma página indica SAMU, bombeiros ou pronto-socorro; toda resposta leva ao WhatsApp; só o CVV 188 para quem fala em se matar (ADR-013).
 - 09/12: LP modelo da reunião no modelo elegante, publicada pelo start, com assistente de IA por texto e áudio (ADR-012).
 - 24/11: páginas reais do robô 3 no modelo elegante, com layout próprio por segmento e o visual da identidade do cliente (ADR-010).
 - 18/11: projetos salvos no start, com conta por convite e papéis (ADR-008). Revoga a regra "respostas da reunião não saem do aparelho" só no start.
 - 18/11: repositório público com história saneada e histórico privado (ADR-009).
 
 ## Próximos 3 passos (concretos, executáveis)
-0. A equipe testa o fluxo inicial com um cliente novo: Gerar na Análise, conferir o link da LP modelo e perguntar por texto e por áudio. Depois: expiração de 30 dias dos modelos do start no cron, IA nas páginas reais do robô 3 e o perfil de gastronomia quando aparecer cliente desse segmento.
+0. A equipe testa o fluxo inicial com um cliente novo: Gerar na Análise, conferir o link da LP modelo (agora com a identidade da logo) e perguntar por texto e por áudio. Páginas de outros clientes já no ar com o 192 (núcleo de LPs, Lis) só mudam com pedido do Viny. Depois: expiração de 30 dias dos modelos do start no cron, IA nas páginas reais do robô 3 e o perfil de gastronomia quando aparecer cliente desse segmento.
 1. O Viny abre `.segredos/ACESSOS-START.html`, entra, cria a senha e adiciona a equipe pela aba Equipe. Se quiser, cancela em Equipe o convite antigo, o sem e-mail.
 2. O Viny guarda a chave da cópia do dia (`.segredos/start-copia.env`) no gerenciador de senhas.
 3. Ensaio de restauração uma vez por mês, com a cópia mais recente de `Documentos\Backups Win7\cerebro`.
