@@ -44,7 +44,7 @@
   - **Conhecido, não corrigido:**
     - as fontes ainda vêm do Google Fonts (pendência da ADR-010);
     - a Cloudflare injeta o contador dela nas páginas da zona (configuração da zona, decisão do Viny).
-  - PR-030.
+  - Commit `487816f`, PR-030.
 - **Toda página sai inteligente (08/12, ADR-011, decisão do Viny e do Alan):** o modelo elegante agora leva, dentro do banner, o campo de pergunta com texto e microfone, e a resposta aparece na própria página.
   - **Onde:** bloco `{{PERGUNTA}}` em `motor2-execucao/elegante/tema.html`, catálogo montado em `motor2-execucao/motor/lp-elegante.js` só com dado confirmado da página.
   - **Regras:** toda resposta abre o formulário de WhatsApp da Win7 (pop-up `agendar`, com a dúvida no texto); urgência em saúde mostra 192 e 188; preço, horário, preparo e cobertura nunca em número; microfone pelo navegador, some onde não há suporte; sem `<form>` próprio e sem dependência externa.

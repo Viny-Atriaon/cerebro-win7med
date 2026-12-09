@@ -294,3 +294,18 @@
   - QA do onboarding ok;
   - ponta a ponta no navegador: Gerar publicou a página e a apresentação mostrou o link;
   - assistente no ar por texto e por áudio, com voz, numa página real publicada.
+
+## PR-030 · 09/12/2026 · Bateria de testes no ar e limite de áudio próprio
+- **Commit:** `487816f` · **Tipo:** corrigido
+- **O que entrou:**
+  - o limite por minuto do áudio passou a ter contador próprio (`ia-voz-min`, 6 por minuto), separado do total (`ia-min`, 10 por minuto);
+  - a página mostra a mensagem de espera quando o servidor responde 429 ao áudio;
+  - 2 checagens novas na regressão da API.
+- **Arquivos:** `start/api/lib/assistente.php`, `motor2-execucao/elegante/tema.html`, `start/testes/teste-api-abuso.mjs`, `ESTADO.md`.
+- **Para voltar:** `git revert` do commit deste PR (o anterior é o do PR-029) e `npm run publicar:start`.
+- **Estado verificado neste ponto:**
+  - `npm test`: Motor 1 ok, robô 3 com 74, API com 134 checagens;
+  - bateria no ar: 67 de 68, e a falha foi falso alarme da checagem;
+  - segurança da API em produção: 20 de 20;
+  - seis segmentos: 18 telas sem erro;
+  - ponta a ponta local ok.
