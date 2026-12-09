@@ -21,7 +21,13 @@
     - `start/testes/teste-api-abuso.mjs`, `motor2-execucao/scripts/teste-robo3.mjs`, `agente/AGENTE-EXECUCAO-WIN7MED.md`;
     - ADR-013, ADR-014, notas nas ADR-011 e 012, `AGENTS.md`.
   - **Para voltar:** `git revert` do commit deste PR (o anterior é o complemento do PR-030) e `npm run publicar:start`.
-  - **Estado verificado neste ponto:** ver PR-031 no ledger.
+  - **Incidente:** na primeira publicação, o arquivo novo `identidade.php` não entrou no build e a API do start respondeu 500 por cerca de dois minutos, até a republicação. O build agora reprova sozinho quando um `require_once` da API fica de fora (commit `3602d1e`).
+  - **Estado verificado neste ponto:**
+    - `npm test`: Motor 1 ok, robô 3 com 80, API com 145 checagens;
+    - `audit.sh`: 24 ✅ e 0 ❌; `audit:runtime`: 10 ✅ e 0 ❌;
+    - leitura real da identidade em quatro logos (6 a 9 s) e ponta a ponta local: o Gerador leu a identidade sozinho e publicou a página com ela;
+    - no ar: página do teste republicada com lâminas, banner claro e letra itálica, sem rolagem lateral nem erro de console em 375, 768 e 1440 px;
+    - assistente no ar: dor no peito e "socorro" responderam sem SAMU e levando ao WhatsApp; a frase de se matar trouxe o CVV 188 na hora; a rota da identidade recusa sem sessão (401).
 - **LP modelo elegante com assistente de IA no fluxo inicial (09/12, ADR-012, pedido do Viny):** no primeiro teste da equipe com um cliente real de exames de imagem, a LP modelo não subia.
   - **Causa:** a Análise do start montava a LP só no navegador, com o template antigo, e nunca publicava.
   - **Layout:** a LP modelo agora sai do modelo elegante do segmento (o mesmo motor do robô 3, em modo modelo, com as travas da ADR-006), com as cores da logo e a logo aparada.

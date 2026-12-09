@@ -310,3 +310,18 @@
   - segurança da API em produção: 20 de 20;
   - seis segmentos: 18 telas sem erro;
   - ponta a ponta local ok.
+
+## PR-031 · 09/12/2026 · Identidade da logo no processo inicial e assistente sem chamada de emergência
+- **Commits:** `a3bc8da` e `3602d1e` · **Tipo:** novo e corrigido
+- **O que entrou:**
+  - o motor elegante aplica a identidade lida da logo (banner, letra, grafismo do símbolo e cores) numa lista fechada (ADR-014);
+  - o start lê a identidade com o Gemini antes de montar a LP modelo (`POST /api/projetos/<id>/identidade`) e guarda no projeto;
+  - nenhuma página indica SAMU, bombeiros ou pronto-socorro; toda resposta leva ao WhatsApp; só o CVV 188 para quem fala em se matar (ADR-013);
+  - o build reprova arquivo da API que ficar de fora (depois de a API cair com 500 por cerca de dois minutos na primeira publicação).
+- **Arquivos:** `motor2-execucao/motor/lp-elegante.js`, `motor2-execucao/elegante/tema.html`, `start/api/lib/identidade.php`, `start/api/lib/assistente.php`, `start/api/index.php`, `scripts/build.mjs`, `scripts/publicar_start.py`, `motor1-diagnostico/onboarding/apresentacao.js`, `motor1-diagnostico/gerador/gerador.js`, testes, agente do robô 3, ADR-013, ADR-014, `AGENTS.md`, `ESTADO.md`.
+- **Para voltar:** `git revert 3602d1e a3bc8da` e `npm run publicar:start`. A página do teste volta ao visual anterior só se for republicada.
+- **Estado verificado neste ponto:**
+  - `npm test`: Motor 1 ok, robô 3 com 80, API com 145 checagens;
+  - `audit.sh`: 24 ✅ e 0 ❌; `audit:runtime`: 10 ✅ e 0 ❌;
+  - leitura real da identidade em quatro logos e ponta a ponta local ok;
+  - página do teste no ar com a identidade, em 375, 768 e 1440 px, e assistente sem SAMU.
