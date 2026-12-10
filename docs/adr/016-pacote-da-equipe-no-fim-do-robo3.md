@@ -1,6 +1,6 @@
 # ADR-016: Pacote da equipe no fim do robô 3
 
-> Data: 10/12/2026 · Status: proposto (rascunho para o Viny aceitar) · Complementa a ADR-007 · Decisor: Viny (Owner)
+> Data: 10/12/2026 · Status: aceito (pedido do Viny em 10/12/2026) · Complementa a ADR-007 · Decisor: Viny (Owner)
 
 ## Contexto
 O robô 3 terminava na página inteligente publicada na prévia, com um roteiro A4 por página e o CSV do Google Ads Editor. O resto do trabalho dependia de alguém lembrar de avisar cada pessoa da equipe.

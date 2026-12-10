@@ -278,12 +278,12 @@
     if (!proj.length) erros.push('Configuração da equipe sem ninguém para o aviso do projeto.');
     var avisos = [];
     if (ctx.googlex) {
-      avisos.push({ id: 'campanha', para: camp, tipo: 'texto', mensagem: 'Oi, ' + camp.nome + '. A campanha de Google Ads da ' + nome + ' está pronta no GoogleX como rascunho, para você revisar e subir.\n' +
+      avisos.push({ id: 'campanha', para: camp, tipo: 'texto', mensagem: 'Oi, ' + camp.nome + '. A campanha de Google Ads do cliente ' + nome + ' está pronta no GoogleX como rascunho, para você revisar e subir.\n' +
         'Rascunho: ' + texto(ctx.googlex.url) + '\nPrévia da página: ' + texto(ctx.previa) + '\nVerba do Mapa: ' + verba + '.' + (ctx.googlex.lp_provisoria ? '\nA URL final ainda é a da prévia: troque pelo domínio do cliente antes de publicar.' : '') });
     } else {
-      avisos.push({ id: 'campanha', para: camp, tipo: 'arquivo', caminho: ctx.pastaEnvio + '04-google-ads-editor.csv', legenda: camp.nome + ', a campanha de Google Ads da ' + nome + ' está pronta para subir. O cliente ainda não está no GoogleX, então segue o CSV do Google Ads Editor (padrão e SKAG, pausadas). Prévia da página: ' + texto(ctx.previa) + '. Verba do Mapa: ' + verba + '.' });
+      avisos.push({ id: 'campanha', para: camp, tipo: 'arquivo', caminho: ctx.pastaEnvio + '04-google-ads-editor.csv', legenda: camp.nome + ', a campanha de Google Ads do cliente ' + nome + ' está pronta para subir. O cliente ainda não está no GoogleX, então segue o CSV do Google Ads Editor (padrão e SKAG, pausadas). Prévia da página: ' + texto(ctx.previa) + '. Verba do Mapa: ' + verba + '.' });
     }
-    avisos.push({ id: 'gmn', para: gmn, tipo: 'arquivo', caminho: ctx.pastaEnvio + '05-google-meu-negocio.pdf', legenda: gmn.nome + ', segue o plano do Google Meu Negócio da ' + nome + ': pontos de melhoria, otimização pronta para colar e cronograma por etapas, para você executar.' });
+    avisos.push({ id: 'gmn', para: gmn, tipo: 'arquivo', caminho: ctx.pastaEnvio + '05-google-meu-negocio.pdf', legenda: gmn.nome + ', segue o plano do Google Meu Negócio do cliente ' + nome + ': pontos de melhoria, otimização pronta para colar e cronograma por etapas, para você executar.' });
     proj.forEach(function (x, i) { avisos.push({ id: 'projeto-' + (i + 1), para: x, tipo: 'texto', mensagem: 'Oi, ' + x.nome + '. O ' + quem + ' pediu para informar que o projeto ' + nome + ' já está dividido entre a equipe e em fase final de conclusão.' }); });
     avisos.forEach(function (a) { var t = a.mensagem || a.legenda; if (temTravessao(t) || /\p{Extended_Pictographic}/u.test(t)) erros.push('Aviso ' + a.id + ' com travessão ou emoji.'); if (a.legenda && a.legenda.length > 1024) erros.push('Aviso ' + a.id + ': legenda acima de 1024 caracteres.'); });
     return { erros: erros, avisos: { schema: 'w7-avisos', versao: 1, cliente: nome, slug: texto(c.slug), gerado_em: ctx.agora || new Date().toISOString(), numero_de_origem: origem, pasta_mac: ctx.pastaMac || '', avisos: avisos } };

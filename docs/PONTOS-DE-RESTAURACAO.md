@@ -325,3 +325,32 @@
   - `audit.sh`: 24 ✅ e 0 ❌; `audit:runtime`: 10 ✅ e 0 ❌;
   - leitura real da identidade em quatro logos e ponta a ponta local ok;
   - página do teste no ar com a identidade, em 375, 768 e 1440 px, e assistente sem SAMU.
+
+## PR-032 · 10/12/2026 · Onboarding com várias pessoas ao mesmo tempo (ADR-015)
+- **Commit:** `9f16c6e` · **Tipo:** novo
+- **O que entrou:**
+  - cada pergunta do onboarding é uma parte com trava; nas outras telas a parte fica só para ver, com o aviso de quem está preenchendo;
+  - sinal a cada 2 s (`POST /api/projetos/<id>/aovivo`, `start/api/lib/aovivo.php`) com quem está, as travas e as respostas novas;
+  - gravação por partes no `PUT .../onboarding`, com versão; trocar tudo com outra pessoa junto dá 409;
+  - quem está junto aparece no topo da apresentação, numa linha própria em tablet e celular;
+  - QA do navegador com duas pessoas no mesmo onboarding e anotação das respostas 5xx.
+- **Arquivos:** `start/api/lib/aovivo.php`, `start/api/index.php`, `scripts/build.mjs`, `scripts/publicar_start.py`, `motor1-diagnostico/onboarding/apresentacao.js` e `.css`, `motor1-diagnostico/gerador/gerador.js`, `start/testes/teste-api-abuso.mjs`, `start/testes/qa_start.py`, ADR-015, `AGENTS.md`, `ESTADO.md`.
+- **Para voltar:** `git revert 9f16c6e` e `npm run publicar:start`.
+- **Estado verificado neste ponto:**
+  - `npm test`: Motor 1 ok, robô 3 com 80, API com 164 checagens (21 novas do ao vivo);
+  - `qa:start` ok, com computador e celular no mesmo onboarding, sem rolagem lateral em 375, 768 e 1440 px;
+  - QA do onboarding público ok; `audit.sh`: 24 ✅ e 0 ❌.
+
+## PR-033 · 10/12/2026 · Pacote da equipe no fim do robô 3 (ADR-016)
+- **Commit:** `36dd381` (junção de `a6f2a88`, `18daf7a` e `fec672a`) · **Tipo:** novo
+- **O que entrou:**
+  - roteiros de vídeo num PDF único 16:9 por cenas, com o guia de gravação da Win7 Med no fim;
+  - plano do Google Meu Negócio (`gmn.json` validado pelo motor, `05-google-meu-negocio.pdf`);
+  - etapa `equipe` (`--simular`, `--reenviar`, `--sem-googlex`): cópia para o Mac Mini e `avisos.json` para a Alice;
+  - agente e skill do robô 3 com o rascunho no GoogleX (HostGator) e o envio dos avisos.
+- **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `roteiros.css`, `documentos.css`, `motor2-execucao/scripts/robo3.mjs`, `juntar_pdf.py`, `comprimir_guia.py`, `motor2-execucao/ativos/guia-gravacao-win7med.pdf`, exemplo `gmn.json`, `docs/equipe-avisos.exemplo.json`, teste do robô 3, agente, skill, ADR-016.
+- **Para voltar:** `git revert -m 1 36dd381`.
+- **Estado verificado neste ponto:**
+  - `npm test`: Motor 1 ok, robô 3 com 99, API com 164 checagens;
+  - `audit.sh`: 24 ✅ e 0 ❌;
+  - cópia por scp ao Mac Mini testada numa pasta de teste (apagada); o conector lê `/private/tmp` e não lê `/Users/Shared`.
