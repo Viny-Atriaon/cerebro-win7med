@@ -60,4 +60,15 @@ tr { break-inside: avoid; }
 .pag-ads h3 .url { font-weight: 400; }
 .anuncio-base { display: grid; grid-template-columns: 1fr 1.2fr; gap: 6px 18px; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 14px; break-inside: avoid; font-size: 9.5pt; }
 .grupos { margin-top: 8px; font-size: 9.5pt; } .grupos td:first-child { width: 22%; font-weight: 600; }
+/* Google Meu Negócio (ADR-016): textos prontos para colar, com a contagem de caracteres, e o cronograma por etapas */
+.gmn-caixa { border: 1px solid var(--linha); border-radius: 10px; margin-top: 10px; break-inside: avoid; overflow: hidden; }
+.gmn-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; background: var(--fundo); padding: 6px 12px; font-size: 10pt; }
+.gmn-txt { white-space: pre-wrap; font-family: inherit; font-size: 10.5pt; line-height: 1.5; padding: 10px 12px; }
+.achados { margin-top: 8px; font-size: 10pt; color: var(--texto); }
+.etapa { border: 1px solid var(--linha); border-radius: 10px; padding: 10px 14px; margin-top: 10px; break-inside: avoid; }
+.etapa h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; color: var(--petroleo); }
+.etapa .n { min-width: 74px; }
+ul.feito { list-style: none; padding-left: 0; }
+ul.feito li { position: relative; padding-left: 22px; }
+ul.feito li::before { content: ""; position: absolute; left: 0; top: 4px; width: 12px; height: 12px; border: 1.5px solid var(--petroleo); border-radius: 3px; }
 

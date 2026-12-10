@@ -1,13 +1,16 @@
 // Regressão do robô 3 (ADR-007) com o cliente fictício Clínica Vértice. Uso: node motor2-execucao/scripts/teste-robo3.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { carregar } from './robo3.mjs';
+import { carregar, conferirPacote, inventario, ARQ, GUIA, PAPEIS } from './robo3.mjs';
 
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = path.resolve(M2, '..');
 const EX = path.join(M2, 'exemplos', 'clinica-vertice');
-const { L, O, X, E } = await carregar();
+const { L, O, X, E, Q } = await carregar();
 const ler = (p) => fs.readFileSync(p, 'utf8');
 const json = (n) => JSON.parse(ler(path.join(EX, n)));
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -198,9 +201,93 @@ check(Object.keys(E.ESTILOS_FONTE).every((k) => phpId.includes("'" + k + "'") &&
 const catE0 = JSON.parse((/<script type="application\/json" id="w7-perguntas">([\s\S]*?)<\/script>/.exec(e0.html) || [])[1] || '{}');
 check(!/tel:19[23]|\bsamu\b|bombeiro/i.test(e0.html) && !(catE0.itens || []).some((x) => x.urgencia || x.id === 'urgencia') && (catE0.itens || []).some((x) => x.id === 'apoio' && /188/.test(x.resposta)) && E.conferir(e0.html.replace('</body>', '<a href="tel:192">SAMU</a></body>')).erros.some((x) => x.includes('ADR-013')) && !E.conferir(e0.html.replace('</body>', '<img alt="" src="data:image/png;base64,AAAA/SAMU/bombeiroAA=="></body>')).erros.some((x) => x.includes('ADR-013')), 'assistente sem SAMU nem bombeiros: só a linha do CVV (188) para quem fala em se matar, e a conferência reprova chamada de emergência');
 
+// ---------------------------------------------------------------- pacote da equipe (ADR-016)
+const escH = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const cssRot = ler(path.join(M2, 'motor', 'roteiros.css'));
+const htmlRot = Q.docRoteiros(ficha, plano, { css: cssRot, data: '10/12/2026' });
+const cenasRot = Q.cenasDoRoteiro(plano.paginas[0].roteiro.blocos);
+const nSlides = (htmlRot.match(/<section class="slide/g) || []).length;
+check(nSlides === 1 + plano.paginas.length * (1 + Q.CENAS.length) && /@page\s*\{\s*size:\s*960pt 540pt;\s*margin:\s*0/.test(htmlRot) && Q.CENAS.flatMap((c) => c.blocos).join() === '0,1,2,3,4,5,6,7,8' && cenasRot.every((c) => c.blocos.length >= 2 && c.blocos.length <= 3 && c.segundos >= 10 && c.segundos <= 20) && cenasRot.reduce((a, c) => a + c.segundos, 0) === 58, 'roteiros: PDF único 16:9 (960x540 pt), capa + visão geral e 4 cenas por página, cada cena com 2 ou 3 blocos e de 10 a 20 s');
+check(plano.paginas.every((p) => p.roteiro.blocos.every((b) => htmlRot.includes(escH(b.fala)))) && !/[–—]/.test(htmlRot) && /<b>Win7 Med Imagem<\/b> · Roteiros de vídeo/.test(htmlRot) && htmlRot.includes('>' + String(nSlides).padStart(2, '0') + ' / ' + String(nSlides).padStart(2, '0') + '<') && /data:image\/png;base64|<b class="logo-txt">/.test(htmlRot), 'roteiros: fala inteira de cada bloco, rodapé "Win7 Med Imagem · Roteiros de vídeo" com numeração, sem travessão');
+const fichaGeral = clone(ficha); fichaGeral.cliente.setor = 'geral';
+check(/<b>Win7<\/b> · Roteiros de vídeo/.test(Q.docRoteiros(fichaGeral, plano, {})) && !/Win7 Med/.test(Q.docRoteiros(fichaGeral, plano, {})), 'roteiros de outro segmento saem com a marca Win7');
+const guiaBytes = fs.readFileSync(GUIA), guiaTxt = guiaBytes.toString('latin1');
+check(guiaBytes.length < 1.5 * 1024 * 1024 && (guiaTxt.match(/\/Type\s*\/Page(?![s\w])/g) || []).length === 7 && /\/MediaBox\s*\[\s*0 0 960 540\s*\]/.test(guiaTxt), 'guia de gravação comprimido no repositório: 7 páginas de 960x540 pt, menos de 1,5 MB');
+const temPdf = spawnSync('python', ['-X', 'utf8', '-c', 'import fitz, playwright'], { encoding: 'utf8' }).status === 0;
+if (temPdf) {
+  const tmpPdf = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-rot-'));
+  const hRot = path.join(tmpPdf, '03-roteiros-de-video.html'); fs.writeFileSync(hRot, htmlRot, 'utf8');
+  spawnSync('python', ['-X', 'utf8', path.join(M2, 'scripts', 'pdf.py'), hRot], { encoding: 'utf8' });
+  const pRot = hRot.replace(/\.html$/, '.pdf');
+  const j = fs.existsSync(pRot) ? spawnSync('python', ['-X', 'utf8', path.join(M2, 'scripts', 'juntar_pdf.py'), pRot, GUIA], { encoding: 'utf8' }) : { status: 1 };
+  const info = j.status === 0 ? spawnSync('python', ['-X', 'utf8', '-c', 'import fitz,sys;d=fitz.open(sys.argv[1]);print(d.page_count, *{(round(p.rect.width), round(p.rect.height)) for p in d})', pRot], { encoding: 'utf8' }).stdout.trim() : '';
+  check(info === `${nSlides + 7} (960, 540)`, `PDF dos roteiros em 16:9 com o guia anexado no fim (${nSlides} + 7 páginas, todas 960x540) ${info}`);
+  fs.rmSync(tmpPdf, { recursive: true, force: true });
+} else console.log('⏭️  PDF dos roteiros não renderizado aqui (sem Python com PyMuPDF e Playwright); o HTML foi conferido acima');
+
+const gmn = json('gmn.json');
+const vg = Q.validarGmn(gmn, ficha, plano);
+check(vg.erros.length === 0, `gmn.json do exemplo válido ${vg.erros.join(' | ')}`);
+const gErr = (mudar, re) => { const g = clone(gmn); mudar(g); return Q.validarGmn(g, ficha, plano).erros.some((e) => re.test(e)); };
+check(gErr((g) => { g.descricao = g.descricao + ' ' + 'Atendimento com hora marcada. '.repeat(10); }, /Descrição: \d+ caracteres, máximo 750/) && gErr((g) => { g.servicos[0].descricao = 'a'.repeat(301); }, /máximo 300/) && gErr((g) => { g.publicacoes.pop(); }, /exatamente 4/) && gErr((g) => { g.categorias_secundarias = Array(10).fill('Clínica'); }, /máximo 9/), 'gmn.json fora dos limites reprova (descrição 750, serviço 300, 4 publicações, 9 categorias)');
+check(gErr((g) => { g.publicacoes[0].texto = g.publicacoes[0].texto.replace('. ', ' — '); }, /travessão/) && gErr((g) => { g.descricao = g.descricao.replace('Agende pelo WhatsApp.', 'Exame a partir de R$ 350.'); }, /preço/) && gErr((g) => { g.publicacoes[1].botao = 'Chamar no WhatsApp'; }, /botão/) && gErr((g) => { g.descricao = g.descricao.replace('A ressonância', 'A melhor ressonância'); }, /proibid|superlativ|melhor/i), 'gmn.json com travessão, preço, botão inexistente ou superlativo reprova');
+check(gErr((g) => { g.descricao = g.descricao.replace('há 12 anos', 'há 20 anos'); }, /"20"/) && gErr((g) => { g.publicacoes[2].texto += ' Encaixe no mesmo dia quando há vaga.'; }, /a confirmar/) && gErr((g) => { g.servicos.pop(); }, /falta "Tomografia"/) && gErr((g) => { g.publicacoes[0].texto += ' Ligue (64) 3333-0000.'; }, /telefone/), 'gmn.json com número não confirmado, dado a confirmar, serviço sem página ou telefone no texto reprova');
+check(gErr((g) => { g.respostas.positiva = 'Obrigado pela avaliação! Ficamos felizes que o seu exame foi rápido e tranquilo.'; }, /LGPD/) && gErr((g) => { g.respostas.neutra = 'Obrigado pelo comentário, todo paciente é importante para a nossa equipe da clínica.'; }, /LGPD/) && gErr((g) => { g.respostas.negativa = 'Sentimos muito pela experiência relatada e vamos melhorar o nosso atendimento a cada dia.'; }, /conversar em particular/) && gErr((g) => { g.pedido_avaliacao = 'Avalie a clínica e ganhe desconto no próximo exame: {link}'; }, /vantagem/) && gErr((g) => { g.pedido_avaliacao = 'Avalie a clínica no Google, por favor.'; }, /\{link\}/), 'respostas que confirmam atendimento (LGPD), negativa sem convite ao contato e pedido com vantagem ou sem link reprovam');
+const htmlGmn = Q.docGmn(ficha, plano, diag, gmn, {});
+const crono = Q.cronogramaGmn(Q.pontosDeMelhoria(diag, 'saude'), gmn);
+const parteCrono = htmlGmn.split('Cronograma por etapas')[1] || '';
+check(crono.map((e) => e.etapa).join() === 'Etapa 1,Etapa 2,Etapa 3' && /Etapa 1[\s\S]*Etapa 2[\s\S]*Etapa 3/.test(parteCrono) && !/semana|\bm[eê]s\b|\bmeses\b|\bdias?\b|mensal|quinzen/i.test(parteCrono), 'cronograma do Google Meu Negócio só em Etapa 1, 2 e 3, sem semana nem mês');
+const pm = Q.pontosDeMelhoria(diag, 'saude');
+check(pm.itens.length === 10 && pm.meta_5_estrelas === 113 && htmlGmn.includes('utm_source=google&amp;utm_medium=organic&amp;utm_campaign=gmn') && htmlGmn.includes('https://wa.me/5564999990000') && htmlGmn.includes(escH(gmn.descricao)) && gmn.publicacoes.every((x) => htmlGmn.includes(escH(x.texto))) && htmlGmn.includes(ficha.fatos.horario.valor) && !/[–—]/.test(htmlGmn), 'plano do GMN: os 10 critérios do diagnóstico, 113 avaliações para 4,5 (conta em código), site com UTM, WhatsApp, horário da ficha e os textos prontos');
+
+// avisos da equipe: números só na configuração local; no git só o exemplo fictício
+const eqEx = JSON.parse(ler(path.join(RAIZ, 'docs', 'equipe-avisos.exemplo.json')));
+const campEx = X.campanhas(plano, ficha);
+const ctxAv = { ficha, equipe: eqEx, previa: 'https://previa.win7.ai/teste/', googlex: { cliente_id: 85, rascunho_id: 31, url: 'https://googlex.win7.ai/admin/rascunhos/31' }, verba: campEx.orcamento, pastaMac: '/Users/Shared/cerebro-entregas/clinica-vertice-imagem/', pastaEnvio: '/private/tmp/cerebro-avisos/clinica-vertice-imagem/', agora: '2026-12-10T12:00:00Z' };
+const av = Q.montarAvisos(ctxAv), avs = av.avisos.avisos;
+check(av.erros.length === 0 && av.avisos.schema === 'w7-avisos' && av.avisos.numero_de_origem === 'alice' && avs.map((a) => a.id).join() === 'campanha,gmn,projeto-1,projeto-2' && avs.every((a) => /^\d{12,13}$/.test(a.para.numero) && !/[–—]/.test(a.mensagem || a.legenda) && !/\p{Extended_Pictographic}/u.test(a.mensagem || a.legenda)), 'avisos.json: campanha, Google Meu Negócio e o aviso do projeto para cada pessoa, origem alice, sem travessão nem emoji');
+check(avs[0].tipo === 'texto' && avs[0].mensagem.includes('rascunho') && avs[0].mensagem.includes(ctxAv.googlex.url) && avs[0].mensagem.includes(ctxAv.previa) && avs[0].mensagem.includes('R$ 3.000 por mês') && avs[1].tipo === 'arquivo' && avs[1].caminho === ctxAv.pastaEnvio + ARQ.gmn && /pontos de melhoria, otimização pronta para colar e cronograma por etapas/.test(avs[1].legenda) && avs[2].mensagem === 'Oi, Pessoa do projeto A. O Viny pediu para informar que o projeto Clínica Vértice Imagem já está dividido entre a equipe e em fase final de conclusão.', 'mensagens: campanha com o rascunho do GoogleX, a prévia e a verba do Mapa; o PDF do GMN com legenda; o aviso do projeto com o texto pedido pelo Viny');
+const avSem = Q.montarAvisos(Object.assign({}, ctxAv, { googlex: null }));
+const eqRuim = clone(eqEx); eqRuim.pessoas.gmn.numero = '123';
+check(avSem.avisos.avisos[0].tipo === 'arquivo' && avSem.avisos.avisos[0].caminho.endsWith(ARQ.csv) && Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqRuim })).erros.some((e) => /Google Meu Negócio/.test(e)) && /GoogleX na HostGator/.test(PAPEIS) && /Mac Mini = só a cópia do pacote e os avisos da Alice/.test(PAPEIS), 'sem GoogleX a campanha segue como CSV do Editor; configuração sem número reprova; campanha é do GoogleX na HostGator, o Mac Mini só copia e avisa');
+
+// etapa equipe pela linha de comando: recusa sem googlex.json, simula sem copiar, recusa reenviar
+const tmpEq = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-equipe-'));
+fs.cpSync(EX, tmpEq, { recursive: true });
+const saidaEq = path.join(tmpEq, 'entregas-win7');
+fs.mkdirSync(path.join(saidaEq, 'site'), { recursive: true });
+fs.writeFileSync(path.join(saidaEq, 'site', 'index.html'), '<!doctype html><title>teste</title>');
+for (const n of [ARQ.roteiros, ARQ.gmn]) fs.writeFileSync(path.join(saidaEq, n), '%PDF-1.4 teste');
+fs.writeFileSync(path.join(saidaEq, ARQ.csv), 'Campaign\n');
+fs.writeFileSync(path.join(saidaEq, 'previa.json'), JSON.stringify({ token: 'teste', url: 'https://previa.win7.ai/teste/' }));
+const equipe = (...a) => spawnSync(process.execPath, [path.join(M2, 'scripts', 'robo3.mjs'), tmpEq, 'equipe', ...a], { encoding: 'utf8', env: Object.assign({}, process.env, { W7_EQUIPE_AVISOS: path.join(RAIZ, 'docs', 'equipe-avisos.exemplo.json'), W7_MACMINI_HOST: 'host-invalido.exemplo' }) });
+const r1 = equipe('--simular');
+check(r1.status === 1 && /Falta googlex\.json/.test(r1.stdout) && !fs.existsSync(path.join(saidaEq, 'avisos.json')), 'equipe recusa sem googlex.json (e não grava nada)');
+fs.writeFileSync(path.join(tmpEq, 'googlex.json'), JSON.stringify({ cliente_id: 85, rascunho_id: 31, url: 'https://exemplo.com/rascunho' }));
+const r1b = equipe('--simular');
+fs.writeFileSync(path.join(tmpEq, 'googlex.json'), JSON.stringify(ctxAv.googlex));
+const r2 = equipe('--simular');
+check(r1b.status === 1 && /googlex\.json fora do formato/.test(r1b.stdout) && r2.status === 0 && /SIMULAÇÃO: nada copiado e nada gravado/.test(r2.stdout) && /campanha → Pessoa da campanha \(texto\)/.test(r2.stdout) && /gmn → Pessoa do Google Meu Negócio \(arquivo\)/.test(r2.stdout) && /projeto-2 → Pessoa do projeto B/.test(r2.stdout) && /GoogleX na HostGator/.test(r2.stdout) && !fs.existsSync(path.join(saidaEq, 'avisos.json')) && !fs.existsSync(path.join(saidaEq, 'LEIA-ME-equipe.txt')), 'equipe --simular monta os avisos certos sem copiar nada para o Mac Mini e sem gravar avisos.json (googlex.json fora do GoogleX reprova)');
+const r3 = equipe('--simular', '--sem-googlex');
+fs.writeFileSync(path.join(saidaEq, 'avisos-enviados.json'), JSON.stringify({ enviado_em: '2026-12-10', itens: [] }));
+const r4 = equipe('--simular'), r5 = equipe('--simular', '--reenviar');
+check(r3.status === 0 && /campanha → Pessoa da campanha \(arquivo\)/.test(r3.stdout) && r4.status === 1 && /já foram enviados/.test(r4.stdout) && r5.status === 0 && conferirPacote(inventario(tmpEq, X, O), []).erros.some((e) => /--reenviar/.test(e)), 'equipe recusa reenviar sem --reenviar; com --sem-googlex a campanha vai como CSV');
+fs.rmSync(tmpEq, { recursive: true, force: true });
+
+// nenhum número real da equipe no repositório (só hashes aqui; os números vivem em .segredos/equipe-avisos.json)
+const NUMEROS_EQUIPE = new Set(['03a3ba401041451f', 'eeea7ce79946ded2', 'cd9eda5ec8036bf6', 'c11ca32991acd2c6']);
+const lsf = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: RAIZ, encoding: 'utf8' });
+const rastreados = (lsf.stdout || '').split('\0').filter((n) => n && !/\.(png|jpe?g|webp|gif|pdf|woff2?|ttf|ico|mp4|zip)$/i.test(n));
+const comNumero = rastreados.filter((n) => {
+  let t; try { t = fs.readFileSync(path.join(RAIZ, n), 'utf8'); } catch { return false; }
+  return (t.replace(/(\d)[\s().-]+(?=\d)/g, '$1').match(/\d{10,13}/g) || []).some((s) => [s, s.replace(/^55/, '')].some((x) => NUMEROS_EQUIPE.has(crypto.createHash('sha256').update(x).digest('hex').slice(0, 16))));
+});
+check(lsf.status === 0 && rastreados.length > 50 && comNumero.length === 0, `nenhum número real da equipe nos arquivos do repositório ${comNumero.join(', ')}`);
+
 // ---------------------------------------------------------------- coerência agente x motor
 const agente = ler(path.join(RAIZ, 'agente', 'AGENTE-EXECUCAO-WIN7MED.md'));
-const chaves = ['w7-ficha', 'w7-plano', 'title', 'description', 'subtitulo', 'pontos', 'cta', 'texto_whatsapp', 'legenda_video', 'conv_titulo', 'dep_titulo', 'alt_poster', 'alt_logo', 'integracoes.json', 'previa.win7.ai']
+const chaves = ['w7-ficha', 'w7-plano', 'title', 'description', 'subtitulo', 'pontos', 'cta', 'texto_whatsapp', 'legenda_video', 'conv_titulo', 'dep_titulo', 'alt_poster', 'alt_logo', 'integracoes.json', 'previa.win7.ai', 'w7-gmn', 'gmn.json', 'googlex.json', 'avisos.json', 'avisos-enviados.json', 'equipe --simular', '--sem-googlex', '--reenviar', 'enviar_whatsapp', 'enviar_arquivo_whatsapp', 'montar_campanha', 'preparar_campanha', 'listar_clientes', 'Etapa 1, 2 e 3', ARQ.roteiros, ARQ.gmn, Q.UTM_GMN]
+  .concat(Q.BOTOES_GMN.map((b) => '`' + b + '`'))
   .concat(Object.keys(X.INTENCOES)).concat([...new Set(X.ROTEIRO_TIPOS)]);
 const faltam = chaves.filter((k) => !agente.includes('`' + k + '`') && !agente.includes(k));
 check(faltam.length === 0 && agente.includes('7, 6, 6, 6, 6, 6, 7, 7 e 7') && X.TEMPOS.join() === '7,6,6,6,6,6,7,7,7', `agente do robô 3 coerente com o motor ${faltam.join(', ')}`);

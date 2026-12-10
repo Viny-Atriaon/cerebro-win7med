@@ -1,6 +1,6 @@
 ---
 name: robo3
-description: Robô 3 do Cérebro Win7 Med (ADR-007). Depois da reunião de onboarding, a partir de uma PASTA LOCAL do cliente (diagnóstico, mapeamento da reunião, transcrição, logo), monta a ficha com a fala citada, o checklist do WhatsApp, a copy de cada página no padrão de LP da Win7, o roteiro de vídeo, o planejamento de Google Ads (padrão e SKAG, CSV do Editor), as páginas reais e publica a prévia e o domínio. Use quando o Viny disser "robô 3", "terceiro robô", "execução", "pós-reunião", mandar uma transcrição ou o caminho da pasta de um cliente.
+description: Robô 3 do Cérebro Win7 Med (ADR-007). Depois da reunião de onboarding, a partir de uma PASTA LOCAL do cliente (diagnóstico, mapeamento da reunião, transcrição, logo), monta a ficha com a fala citada, o checklist do WhatsApp, a copy de cada página no padrão de LP da Win7, o roteiro de vídeo, o PDF único dos roteiros de vídeo com o guia de gravação, o planejamento de Google Ads (padrão e SKAG, CSV do Editor, rascunho no GoogleX), o plano do Google Meu Negócio, as páginas reais, publica a prévia e o domínio e avisa a equipe pelo WhatsApp da Alice (ADR-016). Use quando o Viny disser "robô 3", "terceiro robô", "execução", "pós-reunião", mandar uma transcrição ou o caminho da pasta de um cliente.
 ---
 
 # /robo3 · Robô 3 no Claude Code
@@ -17,15 +17,19 @@ O Viny passa o caminho de uma pasta local do cliente (nunca Google Drive). Se el
 1. `node motor2-execucao/scripts/robo3.mjs "<pasta>" ler` e mostre ao Viny a lista de páginas (serviço, cidade, cliente) e o que falta na pasta.
 2. Leia a transcrição inteira (`<pasta>/entregas-win7/_transcricao.txt`) e o `ficha-rascunho.json`. Complete a ficha seguindo a seção 4 do agente; cada fato tirado da reunião leva a fala copiada literalmente. Salve como `<pasta>/ficha.json`.
 3. `node motor2-execucao/scripts/robo3.mjs "<pasta>" ficha`. Corrija até zero erros. Envie ao Viny (SendUserFile) `entregas-win7/01-ficha-do-cliente.pdf` e mostre a mensagem de `01-checklist-whatsapp.txt`. **Ponto de controle 1: espere o ok da ficha.**
-4. Escreva `<pasta>/plano.json` (seções 5 a 7 do agente): copy de cada página pelo padrão de LP da Win7, roteiro de 9 blocos com a abertura fixa, grupos de palavras-chave por intenção a partir dos `termos` do Mapa, anúncios, sitelinks e frases.
+4. Escreva `<pasta>/plano.json` (seções 5 a 7 do agente): copy de cada página pelo padrão de LP da Win7, roteiro de 9 blocos com a abertura fixa, grupos de palavras-chave por intenção a partir dos `termos` do Mapa, anúncios, sitelinks e frases. Escreva também `<pasta>/gmn.json` (seção 7b: categorias, descrição, serviços, fotos, 4 publicações, pedido de avaliação e respostas que nunca confirmam atendimento).
 4b. **Etapa criativa (seção 5b do agente, ADR-010):** leia tudo do cliente, confirme o segmento (perfil em `motor2-execucao/elegante/segmentos.json`; sem perfil, crie um com layout próprio e mostre ao Viny), escreva `identidade.json` (abra a logo), escolha as fotos do segmento em banco livre (`imagens-banco/creditos.json`, abrindo cada foto) e, se a reunião pediu, as logos de marcas com prova (`logos-marcas/marcas.json`, abrindo cada logo). Depoimentos logo depois do banner; seção fora do padrão só com pedido do Viny.
-5. `node motor2-execucao/scripts/robo3.mjs "<pasta>" entregas`. Erro de validação ou palavra-chave sem cobertura: ajuste o plano (nunca o HTML) e rode de novo. Envie ao Viny os PDFs de `entregas-win7/` (landing page formatada e roteiro de cada página, Google Ads) e diga onde está o `04-google-ads-editor.csv`.
+5. `node motor2-execucao/scripts/robo3.mjs "<pasta>" entregas`. Erro de validação ou palavra-chave sem cobertura: ajuste o plano (nunca o HTML) e rode de novo. Envie ao Viny os PDFs de `entregas-win7/` (landing page formatada de cada página, `03-roteiros-de-video.pdf` com o guia no fim, Google Ads, `05-google-meu-negocio.pdf`) e diga onde está o `04-google-ads-editor.csv`.
 6. Confira as páginas em `entregas-win7/site/` servidas por HTTP local em 375 e 1440 px (sem rolagem lateral, sem erro de console). Toda página sai inteligente (ADR-011): faça uma pergunta no campo do banner, veja a resposta dentro da página, confira que o botão da resposta abre o formulário de WhatsApp e que o microfone aparece e cabe em 375 px e as decisões 🧠 do registro; mande os prints ao Viny.
 7. Com o ok do Viny: `node motor2-execucao/scripts/robo3.mjs "<pasta>" publicar --previa` e mande o link. **Ponto de controle 2: aprovação interna.**
+7b. **Campanha no GoogleX** (passo 7 do fluxo do agente): campanha = GoogleX na HostGator (`googlex.win7.ai`); Mac Mini = só a cópia do pacote e os avisos da Alice. `listar_clientes`, `preparar_campanha` e `montar_campanha` (só o rascunho), e grave `<pasta>/googlex.json`. Cliente fora do GoogleX: avise o Viny e use `--sem-googlex`.
+7c. `node motor2-execucao/scripts/robo3.mjs "<pasta>" equipe --simular`, depois sem `--simular`: confere o pacote, copia para o Mac Mini e grava `entregas-win7/avisos.json`.
+7d. Envie cada item de `avisos.json` com o conector Mac Mini Win7 (`enviar_whatsapp` ou `enviar_arquivo_whatsapp`, origem `alice`) e grave `entregas-win7/avisos-enviados.json`. Mande ao Viny a saída da seção 9 do agente.
 8. Domínio, só com o ok dele e com o domínio pago, a zona criada no painel da Cloudflare e os DNS trocados no Registro.br: primeiro `publicar --dominio <dominio> --simular`, depois sem `--simular`.
 
 ## Nunca
-- Inventar fato, número, convênio, depoimento ou selo; escrever HTML à mão; publicar campanha na conta do Google Ads.
+- Inventar fato, número, convênio, depoimento ou selo; escrever HTML à mão; publicar campanha na conta do Google Ads (no GoogleX só o rascunho; `publicar_campanha` nunca); subir campanha pelo Mac Mini.
+- Reenviar os avisos da equipe sem pedido do Viny (`--reenviar`) ou mudar o texto deles.
 - Usar a mesma página para segmentos diferentes, foto sem fonte ou logo de marca sem prova.
 - Ir ao domínio sem o RT confirmado (saúde) ou sem o ok do Viny na prévia.
 - Commitar a pasta do cliente ou `entregas-win7/`.
