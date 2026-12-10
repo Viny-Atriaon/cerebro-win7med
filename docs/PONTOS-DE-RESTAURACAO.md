@@ -355,3 +355,17 @@
   - `npm test`: Motor 1 ok, robô 3 com 99, API com 164 checagens;
   - `audit.sh`: 24 ✅ e 0 ❌;
   - cópia por scp ao Mac Mini testada numa pasta de teste (apagada); o conector lê `/private/tmp` e não lê `/Users/Shared`.
+
+## PR-034 · 10/12/2026 · Dados do VoIP para quem cuida do Google Meu Negócio (adendo do ADR-016)
+- **Commit:** `899751b` · **Tipo:** novo
+- **O que entrou:**
+  - aviso `voip` logo depois do PDF do Google Meu Negócio, para a mesma pessoa: e-mail de contato, telefone fixo e WhatsApp, só da ficha; celular não vira fixo, dado a confirmar sai marcado, o que faltar sai "não informado" com alerta na etapa `equipe`;
+  - campo "E-mail de contato do cliente" no onboarding, com conferência de formato e rascunho antigo migrado na mesma posição;
+  - a etapa `entregas` apaga as sobras da rodada anterior antes de gerar.
+- **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `motor-execucao.js`, `motor2-execucao/scripts/robo3.mjs`, `teste-robo3.mjs`, `motor1-diagnostico/onboarding/onboarding.js` e `apresentacao.js`, `teste-regressao.mjs`, `qa_onboarding.py`, `start/testes/qa_start.py`, exemplo fictício, agente do robô 3, ADR-016.
+- **Para voltar:** `git revert 899751b` e `npm run publicar:start`.
+- **Estado verificado neste ponto:**
+  - `npm test`: Motor 1 ok, robô 3 com 102, API com 164 checagens;
+  - `qa:start` e QA do onboarding público ok; `audit.sh`: 24 ✅ e 0 ❌;
+  - start publicado com o campo novo; `audit-runtime.sh --abuse`: 11 ✅ e 0 ❌;
+  - teste com o cliente fictício até a cópia real para o Mac Mini (pacote de 8 arquivos, sem sobras).
