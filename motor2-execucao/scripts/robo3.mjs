@@ -261,6 +261,15 @@ export function montarSite(inv, f, plano, X, L, E, opcoes = {}) {
   return { site, htmlPorSlug, avisos: [...avisos], erros, midia, integracoes: ig, decisoes };
 }
 
+/** Sobras de rodadas anteriores (o roteiro A4 por página, a página que saiu do plano) nunca vão no pacote: a etapa entregas gera tudo de novo. A ficha (01) e a prévia ficam. */
+export const SOBRAS = /^(02-landing-page-|03-roteiro|04-|05-).*\.(pdf|html|csv|json)$/i;
+export function limparSobras(saida) {
+  if (!fs.existsSync(saida)) return [];
+  const fora = fs.readdirSync(saida).filter((n) => SOBRAS.test(n));
+  fora.forEach((n) => fs.rmSync(path.join(saida, n), { force: true }));
+  return fora;
+}
+
 async function etapaEntregas(inv, X, L, O, E, args = []) {
   for (const [p, n] of [[inv.ficha, 'ficha.json'], [inv.plano, 'plano.json']]) if (!fs.existsSync(p)) { console.log('❌ Falta ' + n + ' na pasta do cliente.'); process.exit(1); }
   const f = lerJson(inv.ficha), plano = lerJson(inv.plano);
@@ -281,7 +290,8 @@ async function etapaEntregas(inv, X, L, O, E, args = []) {
   if (s.erros.length) { s.erros.forEach((e) => console.log('❌ página: ' + e)); process.exit(1); }
   const cob = X.cobertura(plano, s.htmlPorSlug);
   const semCob = cob.reduce((a, p) => a.concat(p.itens.filter((x) => x.status === 'nao_coberta').map((x) => p.servico + ': "' + x.palavra + '" (falta ' + x.falta.join(', ') + ')')), []);
-  // documentos
+  // documentos (as sobras da rodada anterior saem antes)
+  limparSobras(inv.saida);
   const arquivos = [];
   plano.paginas.forEach((p, i) => {
     const nome = String(i + 1).padStart(2, '0') + '-' + (p.slug || 'principal');
@@ -392,6 +402,7 @@ async function etapaEquipe(inv, X, Q, args) {
   const camp = X.campanhas(plano, f);
   const r = Q.montarAvisos({ ficha: f, equipe: cfg.config, previa: pac.previa, googlex: pac.googlex, verba: camp.orcamento, pastaMac, pastaEnvio });
   if (r.erros.length) { r.erros.forEach((e) => console.log('❌ ' + e)); process.exit(1); }
+  (r.alertas || []).forEach((e) => console.log('⚠️  ' + e));
   const pacote = fs.readdirSync(inv.saida).filter((n) => /\.(pdf|csv)$/i.test(n) || n === '04-campanhas.json').map((n) => path.join(inv.saida, n));
   const envio = [path.join(inv.saida, ARQ.gmn)].concat(pac.semGooglex ? [path.join(inv.saida, ARQ.csv)] : []);
   const leiame = ['Entregas do Cérebro Win7 · robô 3', 'Cliente: ' + r.avisos.cliente, 'Gerado em: ' + new Date().toLocaleString('pt-BR'), 'Prévia da página: ' + pac.previa,

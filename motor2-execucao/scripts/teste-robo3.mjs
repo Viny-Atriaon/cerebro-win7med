@@ -5,7 +5,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { carregar, conferirPacote, inventario, ARQ, GUIA, PAPEIS } from './robo3.mjs';
+import { carregar, conferirPacote, inventario, limparSobras, ARQ, GUIA, PAPEIS } from './robo3.mjs';
 
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = path.resolve(M2, '..');
@@ -245,11 +245,22 @@ const eqEx = JSON.parse(ler(path.join(RAIZ, 'docs', 'equipe-avisos.exemplo.json'
 const campEx = X.campanhas(plano, ficha);
 const ctxAv = { ficha, equipe: eqEx, previa: 'https://previa.win7.ai/teste/', googlex: { cliente_id: 85, rascunho_id: 31, url: 'https://googlex.win7.ai/admin/rascunhos/31' }, verba: campEx.orcamento, pastaMac: '/Users/Shared/cerebro-entregas/clinica-vertice-imagem/', pastaEnvio: '/private/tmp/cerebro-avisos/clinica-vertice-imagem/', agora: '2026-12-10T12:00:00Z' };
 const av = Q.montarAvisos(ctxAv), avs = av.avisos.avisos;
-check(av.erros.length === 0 && av.avisos.schema === 'w7-avisos' && av.avisos.numero_de_origem === 'alice' && avs.map((a) => a.id).join() === 'campanha,gmn,projeto-1,projeto-2' && avs.every((a) => /^\d{12,13}$/.test(a.para.numero) && !/[–—]/.test(a.mensagem || a.legenda) && !/\p{Extended_Pictographic}/u.test(a.mensagem || a.legenda)), 'avisos.json: campanha, Google Meu Negócio e o aviso do projeto para cada pessoa, origem alice, sem travessão nem emoji');
-check(avs[0].tipo === 'texto' && avs[0].mensagem.includes('rascunho') && avs[0].mensagem.includes(ctxAv.googlex.url) && avs[0].mensagem.includes(ctxAv.previa) && avs[0].mensagem.includes('R$ 3.000 por mês') && avs[1].tipo === 'arquivo' && avs[1].caminho === ctxAv.pastaEnvio + ARQ.gmn && /pontos de melhoria, otimização pronta para colar e cronograma por etapas/.test(avs[1].legenda) && avs[2].mensagem === 'Oi, Pessoa do projeto A. O Viny pediu para informar que o projeto Clínica Vértice Imagem já está dividido entre a equipe e em fase final de conclusão.', 'mensagens: campanha com o rascunho do GoogleX, a prévia e a verba do Mapa; o PDF do GMN com legenda; o aviso do projeto com o texto pedido pelo Viny');
+check(av.erros.length === 0 && av.avisos.schema === 'w7-avisos' && av.avisos.numero_de_origem === 'alice' && avs.map((a) => a.id).join() === 'campanha,gmn,voip,projeto-1,projeto-2' && avs.every((a) => /^\d{12,13}$/.test(a.para.numero) && !/[–—]/.test(a.mensagem || a.legenda) && !/\p{Extended_Pictographic}/u.test(a.mensagem || a.legenda)), 'avisos.json: campanha, Google Meu Negócio e o aviso do projeto para cada pessoa, origem alice, sem travessão nem emoji');
+check(avs[0].tipo === 'texto' && avs[0].mensagem.includes('rascunho') && avs[0].mensagem.includes(ctxAv.googlex.url) && avs[0].mensagem.includes(ctxAv.previa) && avs[0].mensagem.includes('R$ 3.000 por mês') && avs[1].tipo === 'arquivo' && avs[1].caminho === ctxAv.pastaEnvio + ARQ.gmn && /pontos de melhoria, otimização pronta para colar e cronograma por etapas/.test(avs[1].legenda) && avs[3].mensagem === 'Oi, Pessoa do projeto A. O Viny pediu para informar que o projeto Clínica Vértice Imagem já está dividido entre a equipe e em fase final de conclusão.', 'mensagens: campanha com o rascunho do GoogleX, a prévia e a verba do Mapa; o PDF do GMN com legenda; o aviso do projeto com o texto pedido pelo Viny');
+check(avs[2].tipo === 'texto' && avs[2].para.numero === avs[1].para.numero && avs[2].mensagem === 'Para você já ver a questão do VoIP do cliente Clínica Vértice Imagem, seguem os dados:\nE-mail: contato@verticeimagem.exemplo.com.br\nTelefone fixo: (64) 0000-0000\nWhatsApp: (64) 99999-0000' && av.alertas.length === 0, 'VoIP: logo depois do PDF do GMN, a mesma pessoa recebe e-mail, telefone fixo e WhatsApp da ficha');
+const fichaSem = clone(ficha); delete fichaSem.fatos.email; delete fichaSem.fatos.email_privacidade; fichaSem.fatos.telefone.valor = '(64) 99888-7777'; fichaSem.fatos.whatsapp.status = 'a_confirmar';
+const avV = Q.montarAvisos(Object.assign({}, ctxAv, { ficha: fichaSem })), vo = avV.avisos.avisos.find((a) => a.id === 'voip');
+check(/E-mail: não informado/.test(vo.mensagem) && /Telefone fixo: não informado \(o telefone da ficha é celular: \(64\) 99888-7777\)/.test(vo.mensagem) && /WhatsApp: \(64\) 99999-0000 \(a confirmar\)/.test(vo.mensagem) && /precisa ser pedido ao cliente/.test(vo.mensagem) && avV.alertas.some((e) => /e-mail, telefone fixo/.test(e)) && avV.erros.length === 0, 'VoIP sem e-mail e sem fixo: sai "não informado", celular não vira fixo, dado a confirmar marcado, e a etapa avisa');
 const avSem = Q.montarAvisos(Object.assign({}, ctxAv, { googlex: null }));
 const eqRuim = clone(eqEx); eqRuim.pessoas.gmn.numero = '123';
 check(avSem.avisos.avisos[0].tipo === 'arquivo' && avSem.avisos.avisos[0].caminho.endsWith(ARQ.csv) && Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqRuim })).erros.some((e) => /Google Meu Negócio/.test(e)) && /GoogleX na HostGator/.test(PAPEIS) && /Mac Mini = só a cópia do pacote e os avisos da Alice/.test(PAPEIS), 'sem GoogleX a campanha segue como CSV do Editor; configuração sem número reprova; campanha é do GoogleX na HostGator, o Mac Mini só copia e avisa');
+
+// sobras de rodadas anteriores não vão no pacote (o roteiro A4 por página foi junto no teste de 10/12)
+const tmpSob = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-sobras-'));
+for (const n of ['03-roteiro-video-01-principal.pdf', '02-landing-page-09-velha.pdf', '05-google-meu-negocio.html', '01-ficha-do-cliente.pdf', 'previa.json', 'avisos-enviados.json']) fs.writeFileSync(path.join(tmpSob, n), 'x');
+const sob = limparSobras(tmpSob).sort().join();
+check(sob === '02-landing-page-09-velha.pdf,03-roteiro-video-01-principal.pdf,05-google-meu-negocio.html' && fs.readdirSync(tmpSob).sort().join() === '01-ficha-do-cliente.pdf,avisos-enviados.json,previa.json', 'entregas apaga as sobras da rodada anterior (roteiro A4, página que saiu) e mantém ficha, prévia e avisos');
+fs.rmSync(tmpSob, { recursive: true, force: true });
 
 // etapa equipe pela linha de comando: recusa sem googlex.json, simula sem copiar, recusa reenviar
 const tmpEq = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-equipe-'));

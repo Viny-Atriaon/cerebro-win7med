@@ -104,7 +104,7 @@
     if (iPrincipal > 0) nomes.unshift(nomes.splice(iPrincipal, 1)[0]);
     var pr = diag.presenca || {}, g = pr.google || {}, links = c.links || {};
     var dados = [['nome', 'Nome que aparece na página e no Google', texto(c.nome)], ['endereco', 'Endereço', texto(g.endereco)], ['telefone', 'Telefone', texto(g.telefone)],
-      ['whatsapp', 'WhatsApp que recebe os contatos', ''], ['horario', 'Horário de atendimento', texto(g.horario)], ['site', 'Site atual', texto(links.site || (pr.site || {}).url)]]
+      ['whatsapp', 'WhatsApp que recebe os contatos', ''], ['email', 'E-mail de contato do cliente', ''], ['horario', 'Horário de atendimento', texto(g.horario)], ['site', 'Site atual', texto(links.site || (pr.site || {}).url)]]
       .concat(camposEmpresa(M.vocabDe(diag).setor === 'saude'))
       .map(function (x) { return { campo: x[0], rotulo: x[1], valor: x[2], editavel: !x[2], status: null, correcao: '' }; });
     return {
@@ -249,7 +249,13 @@
     Object.keys(base).forEach(function (k) { if (r[k] === undefined) r[k] = base[k]; });
     // conversas salvas antes da etapa A ganham os campos novos de "Confirmar os dados"
     var tem = lista(r.dados_cliente).map(function (x) { return x.campo; });
-    lista(base.dados_cliente).forEach(function (x) { if (tem.indexOf(x.campo) < 0) r.dados_cliente.push(x); });
+    // cada campo novo entra logo depois do campo que vem antes dele na lista atual (o e-mail de contato, depois do WhatsApp)
+    lista(base.dados_cliente).forEach(function (x, i) {
+      if (tem.indexOf(x.campo) >= 0) return;
+      var ant = i ? base.dados_cliente[i - 1].campo : '', pos = 0;
+      for (var k = 0; k < r.dados_cliente.length; k++) if (r.dados_cliente[k].campo === ant) pos = k + 1;
+      r.dados_cliente.splice(pos, 0, x); tem.push(x.campo);
+    });
     if (lista(r.servicos).length && !lista(r.servicos).some(function (x) { return x.principal; })) r.servicos[0].principal = true;
     if (r.video_home && r.video_home.opcao === 'roteiro') r.video_home.opcao = 'cliente';
     return r;
@@ -378,6 +384,8 @@
     if ('rt' in dcx && !dcx.rt) A('Falta o responsável técnico (nome e CRM): é obrigatório na página de saúde. Combine o envio no grupo.', 'confirmacoes');
     if ('razao_social' in dcx && (!dcx.razao_social || !dcx.cnpj || !dcx.email_privacidade)) A('Faltam dados da empresa para a política de privacidade (razão social, CNPJ e e-mail).', 'confirmacoes');
     if (dcx.cnpj && String(dcx.cnpj).replace(/\D/g, '').length !== 14) A('O CNPJ está incompleto: são 14 números.', 'confirmacoes');
+    if ('email' in dcx && !dcx.email) A('Falta o e-mail de contato do cliente. Combine o envio no grupo.', 'confirmacoes');
+    if (dcx.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dcx.email)) A('O e-mail de contato do cliente parece inválido.', 'confirmacoes');
     if (dcx.email_privacidade && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dcx.email_privacidade)) A('O e-mail para pedidos de privacidade parece inválido.', 'confirmacoes');
     var wa = lista(d.dados_cliente).filter(function (x) { return x.campo === 'whatsapp' && x.valor; })[0];
     if (wa && String(wa.valor).replace(/\D/g, '').length !== 11) A('O WhatsApp que recebe os contatos está incompleto: use DDD e os 9 dígitos.', 'confirmacoes');

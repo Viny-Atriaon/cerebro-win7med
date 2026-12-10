@@ -98,7 +98,8 @@ def main() -> int:
                         pg.locator('.dk-slide [data-valor="ok"]').nth(k).click()
                     campo_wa = pg.locator('.dk-slide input[data-campo^="dados_cliente"][data-campo$=".valor"]')
                     for k in range(campo_wa.count()):
-                        campo_wa.nth(k).fill('64990000000')
+                        email = '@' in (campo_wa.nth(k).get_attribute('placeholder') or '')
+                        campo_wa.nth(k).fill('contato@exemplo.com.br' if email else '64990000000')
                     pg.fill('input[data-campo="participantes"]', 'Equipe do cliente e Win7 (teste)')
                 if i < total - 1:
                     pg.click('[data-acao="prox"]')

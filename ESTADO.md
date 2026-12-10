@@ -4,6 +4,12 @@
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **Dados do VoIP na mensagem do Google Meu Negócio (10/12, adendo do ADR-016, pedido do Viny):**
+  - A Alice manda para quem cuida do Google Meu Negócio, logo depois do PDF, o e-mail de contato, o telefone fixo e o WhatsApp do cliente, só da ficha; o que faltar sai "não informado" e a etapa `equipe` alerta.
+  - O onboarding ganhou o campo "E-mail de contato do cliente" (start publicado); rascunho antigo ganha o campo na mesma posição.
+  - A etapa `entregas` apaga as sobras da rodada anterior antes de gerar (o roteiro A4 antigo ia junto no pacote).
+  - **Teste de ponta a ponta com o cliente fictício:** entregas, etapa `equipe`, cópia real para o Mac Mini; a Alice já tem conversa com as quatro pessoas da equipe (nenhum envio cai em primeiro contato).
+  - **Para voltar:** `git revert` do commit deste PR e `npm run publicar:start`.
 - **Pacote da equipe no fim do robô 3 (10/12, ADR-016, pedido do Viny):**
   - **Roteiros:** todos num PDF único 16:9 (`03-roteiros-de-video.pdf`), com os 9 blocos em 4 cenas de 10 a 20 s e o guia de gravação da Win7 Med anexado no fim. O roteiro A4 por página saiu das entregas.
   - **Google Meu Negócio:** a IA escreve o `gmn.json` (w7-gmn), e o motor valida e monta `05-google-meu-negocio.pdf`: pontos de melhoria dos 10 critérios, otimização pronta para colar e cronograma em Etapa 1, 2 e 3.
@@ -156,6 +162,7 @@
 - **Servidor e DNS:** `servidor/cpanel.py`, `servidor/cloudflare.py` (token em `.segredos/credenciais.env`, fora do git; INSTALAR.md).
 
 ## Decisões desta sessão (já gravadas em ADR)
+- 10/12: quem cuida do Google Meu Negócio recebe também e-mail, telefone fixo e WhatsApp do cliente para o VoIP; o onboarding pede o e-mail de contato (adendo do ADR-016).
 - 10/12: no fim do robô 3 saem os roteiros num PDF único com o guia de gravação, o plano do Google Meu Negócio, o rascunho no GoogleX e os avisos da Alice para a equipe (ADR-016).
 - 10/12: várias pessoas preenchem o mesmo onboarding no start, com trava por parte e sinal a cada 2 s (ADR-015). Revoga ali a regra "uma pessoa preenche por vez" do ADR-008.
 - 09/12: identidade visual da logo lida no processo inicial e aplicada na página (banner, letra, grafismo do símbolo e cores), numa lista fechada (ADR-014).
@@ -166,7 +173,7 @@
 - 18/11: repositório público com história saneada e histórico privado (ADR-009).
 
 ## Próximos 3 passos (concretos, executáveis)
-- Rodar o robô 3 inteiro no próximo cliente real até os avisos: conferir o retorno do `montar_campanha` (id e link do rascunho) e as quatro mensagens da Alice chegando.
+- Rodar o robô 3 inteiro no próximo cliente real até os avisos: conferir o retorno do `montar_campanha` (id e link do rascunho) e as cinco mensagens da Alice chegando (campanha, Google Meu Negócio, VoIP e as duas da coordenação).
 - A equipe testa o onboarding com duas pessoas no mesmo projeto, numa reunião real (ADR-015).
 0. A equipe testa o fluxo inicial com um cliente novo: Gerar na Análise, conferir o link da LP modelo (agora com a identidade da logo) e perguntar por texto e por áudio. Páginas de outros clientes já no ar com o 192 (núcleo de LPs, Lis) só mudam com pedido do Viny. Depois: expiração de 30 dias dos modelos do start no cron, IA nas páginas reais do robô 3 e o perfil de gastronomia quando aparecer cliente desse segmento.
 1. O Viny abre `.segredos/ACESSOS-START.html`, entra, cria a senha e adiciona a equipe pela aba Equipe. Se quiser, cancela em Equipe o convite antigo, o sem e-mail.

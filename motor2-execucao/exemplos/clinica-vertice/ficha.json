@@ -46,6 +46,12 @@
       "citacao": "",
       "status": "confirmado"
     },
+    "email": {
+      "valor": "contato@verticeimagem.exemplo.com.br",
+      "fonte": "mapa",
+      "citacao": "",
+      "status": "confirmado"
+    },
     "horario": {
       "valor": "Seg. a sex. 7h às 19h · sáb. 7h às 12h",
       "fonte": "mapa",

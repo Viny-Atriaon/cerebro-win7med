@@ -271,7 +271,7 @@
     var nome = texto(((f.fatos || {}).nome_publico || {}).valor) || texto(c.nome);
     var origem = texto(eq.numero_de_origem) || 'alice', quem = texto(eq.pedido_por) || 'Viny';
     var verba = ctx.verba && ctx.verba.mensal ? M.moeda(ctx.verba.mensal) + ' por mês (cerca de R$ ' + M.decimal(ctx.verba.diario, 2) + ' por dia)' : 'a definir';
-    var erros = [];
+    var erros = [], alertas = [];
     function pessoa(x, rot) { x = x || {}; if (!texto(x.nome) || digitos(x.numero).length < 10) erros.push('Configuração da equipe sem ' + rot + ' (nome e número).'); return { nome: texto(x.nome), numero: digitos(x.numero) }; }
     var camp = pessoa(p.campanha, 'quem sobe a campanha'), gmn = pessoa(p.gmn, 'quem cuida do Google Meu Negócio');
     var proj = lista(p.projeto).map(function (x, i) { return pessoa(x, 'aviso do projeto ' + (i + 1)); });
@@ -284,9 +284,19 @@
       avisos.push({ id: 'campanha', para: camp, tipo: 'arquivo', caminho: ctx.pastaEnvio + '04-google-ads-editor.csv', legenda: camp.nome + ', a campanha de Google Ads do cliente ' + nome + ' está pronta para subir. O cliente ainda não está no GoogleX, então segue o CSV do Google Ads Editor (padrão e SKAG, pausadas). Prévia da página: ' + texto(ctx.previa) + '. Verba do Mapa: ' + verba + '.' });
     }
     avisos.push({ id: 'gmn', para: gmn, tipo: 'arquivo', caminho: ctx.pastaEnvio + '05-google-meu-negocio.pdf', legenda: gmn.nome + ', segue o plano do Google Meu Negócio do cliente ' + nome + ': pontos de melhoria, otimização pronta para colar e cronograma por etapas, para você executar.' });
+    // dados do cliente para quem cuida do Google Meu Negócio já ver o VoIP (pedido do Viny, 10/12/2026); só o que está na ficha
+    var fatos = f.fatos || {};
+    function fato(k) { var x = fatos[k] || {}, v = texto(x.valor); return v ? v + (x.status === 'a_confirmar' ? ' (a confirmar)' : '') : ''; }
+    var telD = digitos((fatos.telefone || {}).valor), fixo = fato('telefone');
+    if (fixo && [10, 12].indexOf(telD.length) < 0) fixo = 'não informado (o telefone da ficha é celular: ' + fixo + ')';
+    var contato = [['E-mail', fato('email') || fato('email_privacidade')], ['Telefone fixo', fixo], ['WhatsApp', fato('whatsapp')]];
+    var faltam = contato.filter(function (x) { return !x[1] || /^não informado/.test(x[1]); }).map(function (x) { return x[0]; });
+    avisos.push({ id: 'voip', para: gmn, tipo: 'texto', mensagem: 'Para você já ver a questão do VoIP do cliente ' + nome + ', seguem os dados:\n' +
+      contato.map(function (x) { return x[0] + ': ' + (x[1] || 'não informado'); }).join('\n') + (faltam.length ? '\nO que está como não informado precisa ser pedido ao cliente.' : '') });
+    if (faltam.length) alertas.push('Mensagem do VoIP sem ' + faltam.join(', ').toLowerCase() + ': confira a ficha antes de enviar.');
     proj.forEach(function (x, i) { avisos.push({ id: 'projeto-' + (i + 1), para: x, tipo: 'texto', mensagem: 'Oi, ' + x.nome + '. O ' + quem + ' pediu para informar que o projeto ' + nome + ' já está dividido entre a equipe e em fase final de conclusão.' }); });
     avisos.forEach(function (a) { var t = a.mensagem || a.legenda; if (temTravessao(t) || /\p{Extended_Pictographic}/u.test(t)) erros.push('Aviso ' + a.id + ' com travessão ou emoji.'); if (a.legenda && a.legenda.length > 1024) erros.push('Aviso ' + a.id + ': legenda acima de 1024 caracteres.'); });
-    return { erros: erros, avisos: { schema: 'w7-avisos', versao: 1, cliente: nome, slug: texto(c.slug), gerado_em: ctx.agora || new Date().toISOString(), numero_de_origem: origem, pasta_mac: ctx.pastaMac || '', avisos: avisos } };
+    return { erros: erros, alertas: alertas, avisos: { schema: 'w7-avisos', versao: 1, cliente: nome, slug: texto(c.slug), gerado_em: ctx.agora || new Date().toISOString(), numero_de_origem: origem, pasta_mac: ctx.pastaMac || '', avisos: avisos } };
   }
 
   raiz.EquipeW7 = {

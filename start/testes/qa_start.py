@@ -107,7 +107,8 @@ def responder(pg, fr, falhas, rot):
                 fr.locator('.dk-slide [data-valor="ok"]').nth(k).click()
             campo = fr.locator('.dk-slide input[data-campo^="dados_cliente"][data-campo$=".valor"]')
             for k in range(campo.count()):
-                campo.nth(k).fill("64990000000")
+                email = "@" in (campo.nth(k).get_attribute("placeholder") or "")
+                campo.nth(k).fill("contato@exemplo.com.br" if email else "64990000000")
             fr.locator('input[data-campo="participantes"]').fill("Equipe do cliente e Win7 (teste)")
         if i < total - 1:
             fr.locator('[data-acao="prox"]').click()

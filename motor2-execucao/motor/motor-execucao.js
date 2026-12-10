@@ -82,11 +82,11 @@
 
   // ---------------------------------------------------------------- ficha do cliente
   var CAMPOS_FATOS = {
-    nome_publico: 'Nome na página', telefone: 'Telefone que recebe ligações', whatsapp: 'WhatsApp que recebe os contatos', endereco: 'Endereço',
+    nome_publico: 'Nome na página', telefone: 'Telefone que recebe ligações', whatsapp: 'WhatsApp que recebe os contatos', email: 'E-mail de contato do cliente', endereco: 'Endereço',
     horario: 'Horário de atendimento', site: 'Site atual', rt: 'Responsável técnico (nome e CRM)', razao_social: 'Razão social', cnpj: 'CNPJ',
     email_privacidade: 'E-mail para pedidos sobre dados pessoais', selo: 'Selo do banner (ex.: anos de referência)'
   };
-  var DO_MAPA = { nome: 'nome_publico', endereco: 'endereco', telefone: 'telefone', whatsapp: 'whatsapp', horario: 'horario', site: 'site', rt: 'rt', razao_social: 'razao_social', cnpj: 'cnpj', email_privacidade: 'email_privacidade' };
+  var DO_MAPA = { nome: 'nome_publico', endereco: 'endereco', telefone: 'telefone', whatsapp: 'whatsapp', email: 'email', horario: 'horario', site: 'site', rt: 'rt', razao_social: 'razao_social', cnpj: 'cnpj', email_privacidade: 'email_privacidade' };
 
   /**
    * Rascunho da ficha a partir do que é certo: o Mapa do Onboarding (decidido na reunião) e o diagnóstico.

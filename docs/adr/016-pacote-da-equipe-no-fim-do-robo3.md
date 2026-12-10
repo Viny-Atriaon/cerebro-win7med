@@ -91,3 +91,12 @@ O robô 3 terminava na página inteligente publicada na prévia, com um roteiro 
   - **Confirmação de leitura no WhatsApp:** a Alice só registra o retorno do envio.
   - **Correção do plano do GMN pela equipe:** não há tela para isso; o caminho é ajustar o `gmn.json` e rodar `entregas` de novo.
   - **Perfil fora do diagnóstico:** se o diagnóstico não tem o pilar do Google Meu Negócio preenchido, os critérios saem como "não verificado" e o PDF pede a conferência no perfil.
+
+## Adendo de 10/12/2026 · dados do VoIP para quem cuida do Google Meu Negócio (pedido do Viny)
+- **Nova mensagem:** logo depois do PDF do Google Meu Negócio, a mesma pessoa recebe pela Alice os dados do cliente para já ver a questão do VoIP: e-mail de contato, telefone fixo e WhatsApp (aviso `voip`, tipo texto).
+- **De onde vêm:** só da ficha (`fatos.email`, `fatos.telefone`, `fatos.whatsapp`). O e-mail de privacidade entra se o de contato faltar.
+  - Telefone com cara de celular (11 dígitos) não vira fixo: sai "não informado", com o número citado entre parênteses.
+  - Dado `a_confirmar` sai marcado "(a confirmar)".
+  - O que faltar sai "não informado", a mensagem pede para buscar com o cliente e a etapa `equipe` mostra um alerta antes de copiar.
+- **Onboarding:** os dados do cliente ganharam o campo "E-mail de contato do cliente" (`email`), logo depois do WhatsApp, com conferência de formato. Rascunho antigo ganha o campo novo na mesma posição.
+- **Entregas:** a etapa `entregas` apaga as sobras da rodada anterior (roteiro A4 por página, página que saiu do plano) antes de gerar tudo de novo. No teste de 10/12 o roteiro A4 antigo tinha ido junto no pacote do Mac Mini.
