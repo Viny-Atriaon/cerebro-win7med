@@ -1,6 +1,6 @@
 # Agente do Robô 3 · Execução Win7 Med (v1.0)
 > Cérebro Win7 Med · ADR-007 · roda no Claude Code com o repositório `cerebro-win7med`. Para o segmento de saúde a marca é Win7 Med; para os demais, Win7.
-> O robô 3 entra **depois da reunião de onboarding** e vai até a página no ar para a revisão interna. Você (IA) escreve **dados** (`ficha.json` e `plano.json`); o motor (`motor2-execucao/motor/motor-execucao.js`) valida e monta documentos, campanhas e páginas. Você nunca escreve HTML.
+> O robô 3 entra **depois da reunião de onboarding** e vai até a página no ar para a revisão interna. Você (IA) escreve **dados** (`ficha.json`, `plano.json` e `gmn.json`); o motor (`motor2-execucao/motor/motor-execucao.js` e `entregas-equipe.js`) valida e monta documentos, campanhas e páginas. Você nunca escreve HTML.
 
 ## 1. Entrada: a pasta do cliente
 A equipe manda o caminho de uma **pasta local** (sem Google Drive). **Qualquer formato e qualquer nome servem**: o robô reconhece pelo conteúdo o diagnóstico, o mapeamento e a transcrição em JSON, HTML, PDF, DOCX, TXT ou MD. O HTML do diagnóstico e o do mapeamento trazem os dados embutidos (comentário `w7-dados`); o JSON baixado no fim da apresentação também. PDF e os demais viram texto em `entregas-win7/_contexto/`: leia e complete a ficha. O mínimo é o diagnóstico ou o mapeamento, mais a transcrição. Se faltar algum dos dois, peça à equipe para baixar na aba **Projetos** do https://start.win7.ai (botões "Diagnóstico (JSON)" e "Mapeamento (JSON)"; ADR-008) e colocar na pasta.
@@ -27,12 +27,23 @@ Como no robô 1: a página https://viny-atriaon.github.io/diagnostico-win7med/ro
 1. `node motor2-execucao/scripts/robo3.mjs <pasta> ler`: inventário, texto da transcrição em `entregas-win7/_transcricao.txt` e o `ficha-rascunho.json` (tudo que o Mapa e o diagnóstico já garantem). **Liste para o Viny as páginas (serviço, região, cliente) antes de seguir.**
 2. Leia a transcrição inteira e complete o rascunho; salve como `ficha.json` (seção 4).
 3. `robo3.mjs <pasta> ficha`: valida (toda citação precisa estar na transcrição) e gera a ficha em PDF e a mensagem do grupo do WhatsApp. **Ponto de controle 1: o Viny confere a ficha.**
-4. Escreva o `plano.json` (seções 5 a 7) e faça a etapa criativa da página (seção 5b).
-5. `robo3.mjs <pasta> entregas`: valida e gera a landing page formatada e o roteiro de cada página (PDF), o planejamento de Google Ads (PDF, CSV do Editor e JSON), as páginas reais em `entregas-win7/site/` e a cobertura das palavras-chave. Erro de validação: corrija o plano e rode de novo.
+4. Escreva o `plano.json` (seções 5 a 7), o `gmn.json` (seção 7b) e faça a etapa criativa da página (seção 5b).
+5. `robo3.mjs <pasta> entregas`: valida e gera a landing page formatada de cada página (PDF), **todos os roteiros de vídeo num PDF único** (`03-roteiros-de-video.pdf`, 16:9, por cenas, com o guia de gravação da Win7 Med no fim), o planejamento de Google Ads (PDF, CSV do Editor e JSON), o **plano do Google Meu Negócio** (`05-google-meu-negocio.pdf`), as páginas reais em `entregas-win7/site/` e a cobertura das palavras-chave. Erro de validação: corrija o plano ou o `gmn.json` e rode de novo.
 6. `robo3.mjs <pasta> publicar --previa`: publica em `https://previa.win7.ai/<token>/`. **Ponto de controle 2: aprovação interna.**
-7. `robo3.mjs <pasta> publicar --dominio <dominio.com.br>`: com o domínio pago, a zona criada na Cloudflare (painel, conta da Win7) e os servidores DNS trocados no Registro.br por quem tem o login. Use `--simular` antes para ver o que será feito. Na saúde, sem o RT confirmado a página não vai ao domínio.
+7. **Campanha no GoogleX** (ADR-016). Campanha = GoogleX na HostGator (`googlex.win7.ai`, conector MCP do GoogleX); Mac Mini = só a cópia do pacote e os avisos da Alice no WhatsApp. Nunca tente subir campanha pelo Mac Mini.
+   - `listar_clientes` e ache o `cliente_id` pelo nome. **Cliente fora do GoogleX:** avise o Viny e siga com `equipe --sem-googlex` (quem sobe a campanha recebe o CSV do Editor).
+   - `preparar_campanha` com `cliente_id`, `lp_url` (o domínio, se já estiver no ar; senão a URL da prévia), `servico_principal` (a página principal), `orcamento_diario` (o diário do Mapa, o mesmo do `04-campanhas.json`), `localizacao` ("Cidade, UF"), `localizacoes_extras` (as cidades do Mapa), `telefone` e `diferenciais` confirmados.
+   - `montar_campanha` com o mesmo contexto e o `plano` no formato que o `preparar_campanha` devolver: grupos a partir dos grupos do `plano.json` (as mesmas palavras e anúncios), negativas, extensões (sitelinks e frases do `plano.json`) e checklist (conversão, GTM, GA4). Só grava o **rascunho**; `publicar_campanha` nunca é chamada por você.
+   - Grave `googlex.json` na pasta do cliente: `{ "cliente_id": 85, "rascunho_id": 31, "url": "https://googlex.win7.ai/...", "lp_provisoria": true }`, com o id e o link que o `montar_campanha` (ou o `listar_rascunhos`) devolver. `lp_provisoria: true` quando a URL final é a da prévia; o aviso da campanha pede a troca pelo domínio antes de publicar.
+8. `robo3.mjs <pasta> equipe --simular` e depois `robo3.mjs <pasta> equipe`: confere o pacote (site montado, prévia publicada, PDF dos roteiros, PDF do Google Meu Negócio e `googlex.json`, ou o CSV com `--sem-googlex`), copia tudo por `scp` para o Mac Mini (`/Users/Shared/cerebro-entregas/<slug>/`, que fica, e `/private/tmp/cerebro-avisos/<slug>/`, só o que vai no WhatsApp) e grava `entregas-win7/avisos.json`. Os números vêm de `.segredos/equipe-avisos.json` (fora do git; modelo em `docs/equipe-avisos.exemplo.json`).
+9. **Avisos da equipe** com o conector Mac Mini Win7, número de origem `alice`, um item de `avisos.json` por vez: `tipo: "texto"` com `enviar_whatsapp` (destino `para.numero`, a `mensagem`), `tipo: "arquivo"` com `enviar_arquivo_whatsapp` (destino `para.numero`, o `caminho` e a `legenda`). Depois grave `entregas-win7/avisos-enviados.json`: `{ "enviado_em": "...", "itens": [{ "id": "campanha", "ok": true, "retorno": "..." }] }`. Com esse arquivo a etapa `equipe` recusa repetir; só com `--reenviar`, se o Viny pedir. Os avisos são estes, sem mudar o texto:
+   - Quem sobe a campanha (`pessoas.campanha`): a campanha pronta no GoogleX como rascunho, com o link do rascunho, o link da prévia e a verba do Mapa.
+   - Quem cuida do Google Meu Negócio (`pessoas.gmn`): o PDF do Google Meu Negócio, com a legenda dos pontos de melhoria, da otimização e do cronograma por etapas.
+   - Cada pessoa de `pessoas.projeto`, com saudação pelo nome: "O Viny pediu para informar que o projeto [cliente] já está dividido entre a equipe e em fase final de conclusão." O que ainda é manual ou depende de alguém não muda essa mensagem.
+10. Saída para o Viny (seção 9).
+11. `robo3.mjs <pasta> publicar --dominio <dominio.com.br>`: com o domínio pago, a zona criada na Cloudflare (painel, conta da Win7) e os servidores DNS trocados no Registro.br por quem tem o login. Use `--simular` antes para ver o que será feito. Na saúde, sem o RT confirmado a página não vai ao domínio.
 
-A campanha nunca é publicada pelo robô: o gestor importa o CSV, define nomes, negativas, lance e locais, e ativa depois das integrações.
+A campanha nunca é publicada pelo robô nem por você: no GoogleX só o rascunho; quem sobe a campanha revisa, define lance e locais, e publica depois das integrações. Sem GoogleX, importa o CSV do Editor.
 
 ## 4. Ficha (`ficha.json`, esquema `w7-ficha` versão 1)
 - **Nada inventado.** Cada fato tem `valor`, `fonte` (`mapa`, `transcricao`, `diagnostico` ou `cliente`), `citacao` e `status` (`confirmado` ou `a_confirmar`).
@@ -77,6 +88,7 @@ Exatamente 9 blocos, nesta ordem: `abertura`, `dor`, `agravamento`, `servico`, `
 - CTA: "Clique agora no botão do WhatsApp e converse com nossa equipe."
 - Reforço com o nome da clínica: "[Nome], entre em contato e agende sua [serviço]!"
 - `cena` (opcional) orienta quem grava ou o vídeo com IA.
+- **PDF único dos roteiros (ADR-016).** O motor junta os 9 blocos em 4 cenas de gravação de 10 a 20 s, como o guia manda: blocos 1 e 2 (Abertura, 13 s), 3 e 4 (O problema e a solução, 12 s), 5, 6 e 7 (Diferenciais e prova, 19 s), 8 e 9 (Chamada final, 14 s). Cada página do plano ganha uma visão geral e uma página por cena, com a fala inteira, em 16:9 na identidade da Win7 Med (saúde) ou da Win7 (outros segmentos), e o guia de gravação vai anexado no fim (`03-roteiros-de-video.pdf`). Você não escreve nada a mais: escreva bem os 9 blocos.
 
 ## 7. Google Ads (`plano.paginas[].anuncios`, `.grupos`, `plano.sitelinks`, `plano.frases`)
 - `anuncios.titulos`: de 8 a 15, até 30 caracteres, sem exclamação, sem repetir. `anuncios.descricoes`: de 2 a 4, até 90 caracteres.
@@ -86,6 +98,28 @@ Exatamente 9 blocos, nesta ordem: `abertura`, `dor`, `agravamento`, `servico`, `
 - `sitelinks`: `texto` até 25, `descricao1` e `descricao2` até 35. `frases`: até 25 caracteres.
 - **Cobertura (Índice de Qualidade):** o núcleo de cada palavra-chave (tudo menos as palavras de intenção como preço, perto, agendar, convênio) precisa estar no texto visível da página: H1, subtítulo, pontos, convênios e "Atendemos também quem vem de" (as cidades do Mapa). Palavra sem núcleo na página reprova as entregas: ajuste o subtítulo ou os pontos, ou tire a palavra.
 
+## 7b. Google Meu Negócio (`gmn.json`, esquema `w7-gmn` versão 1)
+O motor lê o pilar Google Meu Negócio do diagnóstico (os 10 critérios com `sim`, `parcial` ou `não`, as evidências e os achados), calcula quantas avaliações de 5 estrelas faltam para a nota 4,5 e monta o PDF para quem cuida do perfil: pontos de melhoria, otimização pronta para colar e cronograma em **Etapa 1, 2 e 3** (nunca semanas nem meses). Horário, telefone, WhatsApp e o site com UTM (`utm_source=google&utm_medium=organic&utm_campaign=gmn`) saem da ficha. Você escreve só o texto:
+```json
+{ "schema": "w7-gmn", "versao": 1,
+  "categoria_principal": "Centro de diagnóstico por imagem",
+  "categorias_secundarias": ["Clínica de ressonância magnética"],
+  "descricao": "de 250 a 750 caracteres",
+  "servicos": [{ "nome": "Ressonância magnética", "descricao": "até 300 caracteres" }],
+  "fotos": [{ "tipo": "Fachada", "quantidade": 3, "orientacao": "até 200 caracteres" }],
+  "publicacoes": [{ "titulo": "...", "texto": "de 100 a 1500 caracteres", "botao": "Reservar" }],
+  "pedido_avaliacao": "até 500 caracteres, com {link}",
+  "respostas": { "positiva": "...", "neutra": "...", "negativa": "..." },
+  "atributos": ["Estacionamento no local"], "observacoes": "" }
+```
+- `categoria_principal` (até 100) e até 9 `categorias_secundarias`, sem repetir a principal; use os nomes de categoria do próprio Google.
+- `servicos`: de 1 a 20, com **todos os serviços que têm página** (mesmo nome do `plano.paginas[].servico`).
+- `fotos`: de 1 a 10 tipos, cada um com `quantidade` de 1 a 20; equipe só com autorização de imagem.
+- `publicacoes`: exatamente 4, com `titulo` curto (até 58 caracteres, para a equipe se orientar) e um botão que o Google oferece: `Reservar`, `Ligar agora`, `Saiba mais`, `Fazer pedido`, `Comprar` ou `Inscrever-se`.
+- `pedido_avaliacao`: com `{link}` (quem cuida do perfil troca pelo link curto); nunca desconto, brinde, sorteio ou vantagem em troca.
+- `respostas` (de 40 a 600 cada): **na saúde, nunca confirmam que a pessoa foi atendida** (LGPD e ética médica): nada de "seu exame", "sua consulta", "paciente" ou "quando você esteve aqui". A negativa convida para conversar em particular pelo WhatsApp ou telefone.
+- O motor reprova: limite estourado, travessão, palavra proibida, superlativo, preço (R$, "reais", "a partir de"), link, telefone no texto, número que não está em dado confirmado da ficha ou do plano, e dado `a_confirmar`.
+
 ## 8. Integrações (`integracoes.json`, opcional até a campanha)
 ```json
 { "data_cliente": "ID criptografada", "data_form": "ID do form", "data_token": "win7_site_...", "gtm": "GTM-XXXXXXX", "google_ads": "AW-000000000", "rotulo_conversao": "" }
@@ -93,4 +127,4 @@ Exatamente 9 blocos, nesta ordem: `abertura`, `dor`, `agravamento`, `servico`, `
 Os IDs vêm da tela "Editar cliente" do sistema da Win7. Sem eles a página fica em **pré-integração**: o formulário abre o WhatsApp sem gravar o lead, e o relatório avisa.
 
 ## 9. Saída para o Viny
-Mensagem curta: as páginas, o que ficou a confirmar, os arquivos em `entregas-win7/` (ficha, landing page formatada e roteiro de cada página, Google Ads em PDF e CSV), a cobertura das palavras-chave, o link da prévia e o que falta para o domínio e a campanha.
+Mensagem curta: as páginas, o que ficou a confirmar, os arquivos em `entregas-win7/` (ficha, landing page formatada de cada página, o PDF único dos roteiros com o guia, Google Ads em PDF e CSV, o plano do Google Meu Negócio), a cobertura das palavras-chave, o link da prévia, o rascunho no GoogleX (ou o motivo do `--sem-googlex`), a pasta do pacote no Mac Mini, quem recebeu cada aviso (de `avisos-enviados.json`, com o que falhou) e o que falta para o domínio e a publicação da campanha.

@@ -4,8 +4,10 @@
 //   ficha      valida ficha.json (citações conferidas na transcrição) e gera a ficha em PDF e o checklist do WhatsApp   · ponto de controle 1
 //   entregas   valida plano.json e gera: landing page formatada, roteiros, Google Ads (PDF + CSV do Editor), páginas e cobertura
 //              páginas no modelo elegante por segmento (ADR-010); --padrao volta ao modelo antigo (lp-modelo/modelo.html)
+//              e também o PDF único dos roteiros (16:9, com o guia de gravação) e o plano do Google Meu Negócio (gmn.json, ADR-016)
 //   publicar   --previa (modelo.win7.ai/previa/<token>/) · ponto de controle 2   |   --dominio <dominio.com.br>
-// A IA escreve ficha.json e plano.json na pasta do cliente (agente/AGENTE-EXECUCAO-WIN7MED.md); o robô valida e monta.
+//   equipe     [--simular] [--reenviar] [--sem-googlex]: confere o pacote, copia para o Mac Mini e grava avisos.json (ADR-016)
+// A IA escreve ficha.json, plano.json e gmn.json na pasta do cliente (agente/AGENTE-EXECUCAO-WIN7MED.md); o robô valida e monta.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -25,10 +27,11 @@ export async function carregar() {
   for (const f of ['motor/motor-diagnostico.js', 'onboarding/onboarding.js', 'lp-modelo/lp-modelo.js']) await import(pathToFileURL(path.join(M1, f)).href);
   await import(pathToFileURL(path.join(M2, 'motor', 'motor-execucao.js')).href);
   await import(pathToFileURL(path.join(M2, 'motor', 'lp-elegante.js')).href);
-  return { M: globalThis.MotorDiagnostico, O: globalThis.OnboardingW7, L: globalThis.LpModeloW7, X: globalThis.ExecucaoW7, E: globalThis.LpEleganteW7 };
+  await import(pathToFileURL(path.join(M2, 'motor', 'entregas-equipe.js')).href);
+  return { M: globalThis.MotorDiagnostico, O: globalThis.OnboardingW7, L: globalThis.LpModeloW7, X: globalThis.ExecucaoW7, E: globalThis.LpEleganteW7, Q: globalThis.EquipeW7 };
 }
 
-const IGNORAR = /^(ficha|ficha-rascunho|plano|integracoes|previa|identidade|composicao)\.json$/i;
+const IGNORAR = /^(ficha|ficha-rascunho|plano|integracoes|previa|identidade|composicao|gmn|googlex|avisos|avisos-enviados)\.json$/i;
 const DOCUMENTO = /\.(pdf|docx|txt|md|html?)$/i;
 
 /** Texto de PDF, DOCX, HTML, TXT ou MD (ler_transcricao.py; HTML e texto puro direto aqui). */
@@ -78,7 +81,8 @@ export function inventario(pasta, X, O) {
   return {
     pasta, itens, diag, mapa, transcricaoItem: trans,
     transcricao: trans ? trans.arq : '', dados: { diag: (diag && diag.dados) || null, mapa: (mapa && mapa.dados) || null },
-    ficha: path.join(pasta, 'ficha.json'), plano: path.join(pasta, 'plano.json'), integracoes: path.join(pasta, 'integracoes.json'), saida: path.join(pasta, 'entregas-win7')
+    ficha: path.join(pasta, 'ficha.json'), plano: path.join(pasta, 'plano.json'), integracoes: path.join(pasta, 'integracoes.json'), saida: path.join(pasta, 'entregas-win7'),
+    gmn: path.join(pasta, 'gmn.json'), googlex: path.join(pasta, 'googlex.json')
   };
 }
 
@@ -86,6 +90,16 @@ function pdfs(arquivos) {
   const r = spawnSync('python', ['-X', 'utf8', path.join(M2, 'scripts', 'pdf.py'), ...arquivos], { encoding: 'utf8' });
   if (r.status !== 0) { console.log('⚠️  PDF não gerado: ' + (r.stderr || '').split('\n').slice(-3).join(' ')); return; }
   r.stdout.trim().split('\n').forEach((l) => console.log('   📄 ' + l));
+}
+/** Nomes fixos das entregas que a etapa equipe confere e envia (ADR-016). */
+export const ARQ = { roteiros: '03-roteiros-de-video.pdf', gmn: '05-google-meu-negocio.pdf', csv: '04-google-ads-editor.csv' };
+export const GUIA = path.join(M2, 'ativos', 'guia-gravacao-win7med.pdf');
+function anexarGuia(pdf) {
+  if (!fs.existsSync(pdf)) return;
+  if (!fs.existsSync(GUIA)) { console.log('⚠️  Guia de gravação não encontrado em motor2-execucao/ativos: o PDF dos roteiros sai sem ele.'); return; }
+  const r = spawnSync('python', ['-X', 'utf8', path.join(M2, 'scripts', 'juntar_pdf.py'), pdf, GUIA], { encoding: 'utf8' });
+  if (r.status !== 0) { console.log('⚠️  Guia não anexado: ' + (r.stderr || '').split('\n').slice(-3).join(' ')); return; }
+  console.log('   📎 ' + r.stdout.trim() + ' (guia de gravação no fim)');
 }
 function opcoesDoc(setor) { return { setor, ativos: carregarAtivos(), css: ler(path.join(M2, 'motor', 'documentos.css')) }; }
 function relatar(v, rotulo) {
@@ -254,6 +268,11 @@ async function etapaEntregas(inv, X, L, O, E, args = []) {
   if (vf.erros.length) { relatar(vf, 'ficha'); }
   const vp = X.validarPlano(plano, f);
   relatar(vp, 'plano');
+  // plano do Google Meu Negócio (ADR-016): validado antes de montar qualquer coisa
+  const Q = globalThis.EquipeW7;
+  const gmn = fs.existsSync(inv.gmn) ? lerJson(inv.gmn) : null;
+  if (gmn) relatar(Q.validarGmn(gmn, f, plano), 'gmn.json');
+  else console.log('⚠️  Falta gmn.json na pasta: o plano do Google Meu Negócio não sai, e a etapa equipe exige (seção 7b do agente).');
   const op = opcoesDoc(f.cliente.setor);
   // páginas reais (a cobertura das palavras-chave é medida nelas)
   const s = montarSite(inv, f, plano, X, L, E, { padrao: args.includes('--padrao') });
@@ -267,13 +286,17 @@ async function etapaEntregas(inv, X, L, O, E, args = []) {
   plano.paginas.forEach((p, i) => {
     const nome = String(i + 1).padStart(2, '0') + '-' + (p.slug || 'principal');
     const a = path.join(inv.saida, '02-landing-page-' + nome + '.html'); gravar(a, X.docCopy(f, p, Object.assign({}, op, { parceiros: plano.parceiros || null, como_chegar: plano.como_chegar }))); arquivos.push(a);
-    const b = path.join(inv.saida, '03-roteiro-video-' + nome + '.html'); gravar(b, X.docRoteiro(f, p, op)); arquivos.push(b);
   });
+  // todos os roteiros num PDF só, em 16:9 e por cenas, com o guia de gravação no fim (ADR-016; substitui o roteiro A4 por página)
+  const rot = path.join(inv.saida, ARQ.roteiros.replace(/\.pdf$/, '.html'));
+  gravar(rot, Q.docRoteiros(f, plano, Object.assign({}, op, { css: ler(path.join(M2, 'motor', 'roteiros.css')) }))); arquivos.push(rot);
   const camp = X.campanhas(plano, f);
   gravar(path.join(inv.saida, '04-campanhas.json'), JSON.stringify(camp, null, 2) + '\n');
-  gravar(path.join(inv.saida, '04-google-ads-editor.csv'), X.csvEditor(camp));
+  gravar(path.join(inv.saida, ARQ.csv), X.csvEditor(camp));
   const ads = path.join(inv.saida, '04-google-ads.html'); gravar(ads, X.docAds(f, camp, cob, op, plano)); arquivos.push(ads);
+  if (gmn) { const h = path.join(inv.saida, ARQ.gmn.replace(/\.pdf$/, '.html')); gravar(h, Q.docGmn(f, plano, inv.dados.diag || {}, gmn, op)); arquivos.push(h); }
   pdfs(arquivos);
+  anexarGuia(path.join(inv.saida, ARQ.roteiros));
   cob.forEach((p) => console.log(`🔎 cobertura · ${p.servico}: ${p.cobertas} de ${p.total} cobertas` + (p.nao_cobertas ? `, ${p.nao_cobertas} sem cobertura` : '')));
   semCob.forEach((x) => console.log('❌ cobertura: ' + x));
   console.log(`✅ ${plano.paginas.length} página(s) em entregas-win7/site · campanhas: padrão ${camp.campanhas[0].grupos.length} grupos, SKAG ${camp.campanhas[1].grupos.length} grupos`);
@@ -314,6 +337,85 @@ async function etapaPublicar(inv, L, args) {
 }
 function texto(x) { return x === undefined || x === null ? '' : String(x).trim(); }
 
+// ---------------------------------------------------------------- pacote da equipe (ADR-016)
+/** Números da equipe: só na configuração local (.segredos, fora do git). W7_EQUIPE_AVISOS troca o arquivo (testes usam o exemplo). */
+export function configEquipe() {
+  const arq = process.env.W7_EQUIPE_AVISOS || path.join(RAIZ, '.segredos', 'equipe-avisos.json');
+  if (!fs.existsSync(arq)) return { erro: 'Falta a configuração da equipe (' + arq + '). Modelo em docs/equipe-avisos.exemplo.json.' };
+  try { return { config: lerJson(arq), arquivo: arq }; } catch (e) { return { erro: 'Configuração da equipe ilegível: ' + e.message }; }
+}
+
+/** Tudo o que precisa existir antes de avisar a equipe. Devolve os erros e o que os avisos usam. */
+export function conferirPacote(inv, args = []) {
+  const erros = [], semGooglex = args.includes('--sem-googlex');
+  const naSaida = (n) => path.join(inv.saida, n);
+  if (!fs.existsSync(naSaida(path.join('site', 'index.html')))) erros.push('Página não montada: rode a etapa entregas.');
+  let previa = '';
+  try { previa = texto(lerJson(naSaida('previa.json')).url); } catch { /* sem prévia */ }
+  if (!/^https:\/\//.test(previa)) erros.push('Prévia não publicada: rode publicar --previa (o link vai na mensagem da campanha).');
+  if (!fs.existsSync(naSaida(ARQ.roteiros))) erros.push('Falta o PDF dos roteiros (' + ARQ.roteiros + '): rode a etapa entregas.');
+  if (!fs.existsSync(naSaida(ARQ.gmn))) erros.push('Falta o plano do Google Meu Negócio (' + ARQ.gmn + '): escreva o gmn.json e rode a etapa entregas.');
+  let googlex = null;
+  if (semGooglex) {
+    if (!fs.existsSync(naSaida(ARQ.csv))) erros.push('Falta o CSV do Google Ads Editor (' + ARQ.csv + '): rode a etapa entregas.');
+  } else if (!fs.existsSync(inv.googlex)) {
+    erros.push('Falta googlex.json: monte o rascunho no GoogleX (preparar_campanha e montar_campanha) e grave { cliente_id, rascunho_id, url }. Cliente fora do GoogleX: use --sem-googlex.');
+  } else {
+    try { googlex = lerJson(inv.googlex); } catch { googlex = {}; }
+    if (!(Number.isInteger(googlex.cliente_id) && googlex.cliente_id > 0 && Number.isInteger(googlex.rascunho_id) && googlex.rascunho_id > 0 && /^https:\/\/googlex\.win7\.ai\/\S*$/.test(texto(googlex.url))))
+      erros.push('googlex.json fora do formato: { "cliente_id": 85, "rascunho_id": 31, "url": "https://googlex.win7.ai/..." } (o rascunho vive no GoogleX, na HostGator).');
+  }
+  const enviados = [naSaida('avisos-enviados.json'), path.join(inv.pasta, 'avisos-enviados.json')].find((p) => fs.existsSync(p));
+  if (enviados && !args.includes('--reenviar')) erros.push('Os avisos deste cliente já foram enviados (' + path.basename(enviados) + '). Para mandar de novo, use --reenviar.');
+  return { erros, previa, googlex: semGooglex ? null : googlex, semGooglex };
+}
+
+/** Quem faz o quê (ADR-016): a campanha nunca passa pelo Mac Mini. */
+export const PAPEIS = 'Campanha = GoogleX na HostGator (googlex.win7.ai, rascunho pelo conector do GoogleX); Mac Mini = só a cópia do pacote e os avisos da Alice no WhatsApp.';
+function scpPara(host, arquivos, destino) {
+  const r = spawnSync('scp', ['-q', ...arquivos, host + ':' + destino], { encoding: 'utf8', timeout: 180000 });
+  if (r.status !== 0) throw new Error('scp para ' + destino + ' falhou: ' + (r.stderr || r.error || '').toString().split('\n').slice(-2).join(' '));
+}
+
+/** Confere o pacote, copia para o Mac Mini e grava avisos.json; quem envia é o agente, pelo conector do Mac Mini (origem alice). */
+async function etapaEquipe(inv, X, Q, args) {
+  const simular = args.includes('--simular');
+  if (!fs.existsSync(inv.ficha) || !fs.existsSync(inv.plano)) { console.log('❌ Falta ficha.json ou plano.json na pasta do cliente.'); process.exit(1); }
+  const f = lerJson(inv.ficha), plano = lerJson(inv.plano);
+  const pac = conferirPacote(inv, args);
+  if (pac.erros.length) { pac.erros.forEach((e) => console.log('❌ ' + e)); console.log('RESULTADO: pacote da equipe incompleto; nada foi copiado nem avisado.'); process.exit(1); }
+  const cfg = configEquipe();
+  if (cfg.erro) { console.log('❌ ' + cfg.erro); process.exit(1); }
+  const slug = (texto(f.cliente.slug) || globalThis.MotorDiagnostico.slug(f.cliente.nome)).replace(/[^a-z0-9-]/g, '');
+  if (!slug) { console.log('❌ Cliente sem slug.'); process.exit(1); }
+  const pastaMac = '/Users/Shared/cerebro-entregas/' + slug + '/', pastaEnvio = '/private/tmp/cerebro-avisos/' + slug + '/';
+  const camp = X.campanhas(plano, f);
+  const r = Q.montarAvisos({ ficha: f, equipe: cfg.config, previa: pac.previa, googlex: pac.googlex, verba: camp.orcamento, pastaMac, pastaEnvio });
+  if (r.erros.length) { r.erros.forEach((e) => console.log('❌ ' + e)); process.exit(1); }
+  const pacote = fs.readdirSync(inv.saida).filter((n) => /\.(pdf|csv)$/i.test(n) || n === '04-campanhas.json').map((n) => path.join(inv.saida, n));
+  const envio = [path.join(inv.saida, ARQ.gmn)].concat(pac.semGooglex ? [path.join(inv.saida, ARQ.csv)] : []);
+  const leiame = ['Entregas do Cérebro Win7 · robô 3', 'Cliente: ' + r.avisos.cliente, 'Gerado em: ' + new Date().toLocaleString('pt-BR'), 'Prévia da página: ' + pac.previa,
+    'Campanha: ' + (pac.googlex ? 'rascunho no GoogleX, ' + pac.googlex.url : 'CSV do Google Ads Editor neste pacote (cliente ainda fora do GoogleX)'), '', 'Arquivos:'].concat(pacote.map((p) => '- ' + path.basename(p))).join('\n') + '\n';
+  console.log('📦 pacote: ' + pacote.length + ' arquivo(s) para ' + pastaMac);
+  console.log('📤 para enviar: ' + envio.map((p) => path.basename(p)).join(', ') + ' em ' + pastaEnvio);
+  r.avisos.avisos.forEach((a) => console.log('💬 ' + a.id + ' → ' + a.para.nome + ' (' + a.tipo + '): ' + (a.mensagem || a.legenda).replace(/\n/g, ' | ')));
+  console.log('ℹ️  ' + PAPEIS);
+  if (simular) { console.log('SIMULAÇÃO: nada copiado e nada gravado.'); return; }
+  const host = process.env.W7_MACMINI_HOST || 'macmini';
+  const lm = path.join(inv.saida, 'LEIA-ME-equipe.txt'); gravar(lm, leiame);
+  try {
+    const mk = spawnSync('ssh', [host, "mkdir -p '" + pastaMac + "' '" + pastaEnvio + "' && chmod 755 '" + pastaMac + "' '" + pastaEnvio + "'"], { encoding: 'utf8', timeout: 120000 });
+    if (mk.status !== 0) throw new Error('não criei as pastas no Mac Mini: ' + (mk.stderr || mk.error || '').toString().split('\n').slice(-2).join(' '));
+    scpPara(host, pacote.concat([lm]), pastaMac);
+    scpPara(host, envio, pastaEnvio);
+  } catch (e) { console.log('❌ ' + e.message); console.log('RESULTADO: pacote não chegou ao Mac Mini; avisos.json não foi gravado.'); process.exit(1); }
+  gravar(path.join(inv.saida, 'avisos.json'), JSON.stringify(r.avisos, null, 2) + '\n');
+  console.log('✅ pacote no Mac Mini (' + pastaMac + ') e ' + r.avisos.avisos.length + ' aviso(s) em ' + path.join(inv.saida, 'avisos.json'));
+  console.log('   ' + PAPEIS);
+  console.log('PRÓXIMO (agente): envie cada item de avisos.json com o conector Mac Mini Win7, origem ' + r.avisos.numero_de_origem + ': tipo "texto" com enviar_whatsapp (destino = para.numero, mensagem), tipo "arquivo" com enviar_arquivo_whatsapp (destino = para.numero, caminho, legenda).');
+  console.log('   Depois grave entregas-win7/avisos-enviados.json com { "enviado_em", "itens": [{ "id", "ok", "retorno" }] }. Sem ele, a etapa pode ser repetida; com ele, só com --reenviar.');
+}
+
 /** A ativação traz "clientes/<slug>"; se a pasta salva pelo robô 1 tiver outro nome, acha pelo registro dos modelos ou pelo nome no diagnóstico. */
 function acharPastaDoCliente(pedida) {
   const slug = path.basename(pedida).toLowerCase();
@@ -331,13 +433,14 @@ function acharPastaDoCliente(pedida) {
 async function principal() {
   let [pasta, etapa] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   if (pasta && !fs.existsSync(pasta)) { const achada = acharPastaDoCliente(pasta); if (achada) { console.log('📁 pasta do cliente encontrada: ' + path.relative(RAIZ, achada)); pasta = achada; } }
-  if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar [--previa | --dominio x]'); process.exit(2); }
-  const { L, O, X, E } = await carregar();
+  if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar|equipe [--previa | --dominio x | --simular | --reenviar | --sem-googlex]'); process.exit(2); }
+  const { L, O, X, E, Q } = await carregar();
   const inv = inventario(path.resolve(pasta), X, O);
   if (etapa === 'ler') return etapaLer(inv, X, O, L);
   if (etapa === 'ficha') return etapaFicha(inv, X);
   if (etapa === 'entregas' || etapa === 'pagina') return etapaEntregas(inv, X, L, O, E, process.argv.slice(2));
   if (etapa === 'publicar') return etapaPublicar(inv, L, process.argv.slice(2));
+  if (etapa === 'equipe') return etapaEquipe(inv, X, Q, process.argv.slice(2));
   console.log('Etapa desconhecida: ' + etapa); process.exit(2);
 }
 
