@@ -17,6 +17,27 @@
 .dk-acoes { display: flex; align-items: center; gap: 6px; }
 .dk-salvo { font-size: 12px; color: var(--apagado); white-space: nowrap; }
 .dk-salvo.erro { color: var(--critico); font-weight: 700; }
+/* Onboarding ao vivo (ADR-015): quem mais está aqui e a parte que outra pessoa preenche */
+.dk-pessoas { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.dk-pessoas[hidden] { display: none; }
+.dk-pessoas .rot { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; color: var(--apagado); white-space: nowrap; }
+.dk-pessoa { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; min-width: 0; flex: 0 1 auto; padding: 3px 10px 3px 3px; border-radius: 99px; background: var(--fundo, #eef3f6); border: 1px solid var(--linha); font-size: 12.5px; color: var(--tinta, #0e1a22); white-space: nowrap; }
+.dk-pessoa > span { overflow: hidden; text-overflow: ellipsis; }
+.dk-pessoa i { font-style: normal; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--petroleo); color: #fff; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.dk-pessoa.edita { border-color: var(--w7-amarelo); background: #fff8e1; }
+.dk-pessoa.edita i { background: var(--w7-laranja, #e08a00); }
+.dk-pessoa.mais { padding: 3px 10px; font-weight: 700; }
+.dk-aviso-trava { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; background: #fff8e1; border: 1px solid #f0c64a; color: #4a3600; font-size: 15px; line-height: 1.45; }
+.dk-aviso-trava b { display: block; color: #3a2a00; }
+.dk-aviso-trava .ponto { width: 10px; height: 10px; border-radius: 50%; background: #e08a00; margin-top: 6px; flex-shrink: 0; box-shadow: 0 0 0 4px rgba(224, 138, 0, 0.18); }
+.dk-travado input:disabled, .dk-travado textarea:disabled, .dk-travado select:disabled { background: var(--fundo, #eef3f6); color: var(--tinta, #0e1a22); opacity: 1; cursor: not-allowed; }
+.dk-travado button:disabled { cursor: not-allowed; }
+.dk-gaveta-quem { color: #a26400; font-weight: 700; }
+/* tela estreita: as pessoas descem para uma linha própria do topo, sem apertar os botões */
+@media (max-width: 1100px) {
+  .dk-topo { flex-wrap: wrap; row-gap: 6px; }
+  .dk-pessoas { order: 9; flex: 1 1 100%; }
+}
 .dk button { font-family: inherit; line-height: inherit; }
 .dk-btn { font-size: 14px; font-weight: 700; border-radius: 10px; padding: 8px 14px; min-height: 40px; cursor: pointer; border: 1px solid var(--linha-forte); background: var(--cartao, #fff); color: var(--petroleo); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .dk-btn:hover { border-color: var(--petroleo); }
@@ -163,6 +184,9 @@
   .dk-logo { height: 28px; }
   .dk-prog { display: none; }
   .dk-salvo { display: none; }
+  .dk-pessoas .rot { display: none; }
+  .dk-pessoa { font-size: 12px; }
+  .dk-aviso-trava { font-size: 14px; padding: 10px 12px; }
   .dk-acoes .dk-btn { padding: 6px 10px; min-height: 38px; font-size: 13px; }
   .dk-slide { padding-inline: 16px; padding-block: 22px 120px; }
   .dk-placar { grid-template-columns: 1fr; }

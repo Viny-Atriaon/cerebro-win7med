@@ -112,8 +112,11 @@
         if (!id) return null;
         return {
           respostas: respostasServidor || null,
-          salvarRespostas: function (r, urgente) { return api('PUT', 'projetos/' + id + '/onboarding', { respostas: r }, urgente); },
-          salvarMapa: function (d) { return api('PUT', 'projetos/' + id + '/mapa', { dados: d }); }
+          // extra: { aba, partes } (ADR-015): só as chaves que mudaram nesta aba; sem partes, troca todas as respostas
+          salvarRespostas: function (r, urgente, extra) { return api('PUT', 'projetos/' + id + '/onboarding', Object.assign({ respostas: r }, extra || {}), urgente); },
+          salvarMapa: function (d) { return api('PUT', 'projetos/' + id + '/mapa', { dados: d }); },
+          /** Sinal do onboarding ao vivo (ADR-015): quem está aqui, as travas de cada parte e as respostas novas. */
+          aoVivo: function (corpo, urgente) { return api('POST', 'projetos/' + id + '/aovivo', corpo, urgente); }
         };
       }
     };

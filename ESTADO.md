@@ -1,9 +1,17 @@
 # ESTADO — Cérebro Win7 Med
-> Atualizado em: 09/12/2026 · Fase atual: LP modelo com a identidade visual lida da logo (ADR-014) e assistente sem chamada de emergência (ADR-013); LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
+> Atualizado em: 10/12/2026 · Fase atual: onboarding do start com várias pessoas ao mesmo tempo (ADR-015); LP modelo com a identidade visual lida da logo (ADR-014) e assistente sem chamada de emergência (ADR-013); LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
 > Teste de validade: uma sessão nova retoma o trabalho lendo SÓ AGENTS.md + este arquivo.
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **Onboarding com várias pessoas ao mesmo tempo (10/12, ADR-015, pedido do Viny):** antes, no start, duas pessoas no mesmo onboarding se apagavam em silêncio (cada gravação trocava as respostas inteiras).
+  - **Trava por parte:** cada pergunta é uma parte. Quem mexe pede a trava; nas outras telas a parte fica só para ver, com o aviso "Fulano está preenchendo esta parte agora". A trava solta ao trocar de slide, depois de 12 s parado ou ao sair.
+  - **Sinal a cada 2 s** (`POST /api/projetos/<id>/aovivo`, `start/api/lib/aovivo.php`): quem está, as travas e as respostas novas quando a versão muda. Estado num arquivo pequeno por projeto; aba sem sinal por 20 s sai sozinha.
+  - **Gravação por partes:** o `PUT .../onboarding` recebe só as chaves que mudaram e recusa a parte que outra pessoa segura. Trocar todas as respostas (Apagar, importar, tela antiga) com outra pessoa junto dá 409.
+  - **Tela:** quem está junto aparece no topo (em tablet e celular numa linha própria); o roteiro marca a parte de outra pessoa; o que chega não passa por cima do que a pessoa está digitando.
+  - **QA:** o `qa_start.py` ganhou o cenário de duas pessoas (computador e celular no mesmo onboarding) e agora anota o endereço de toda resposta 5xx; a instância do QA publica a LP modelo numa pasta local (antes dava 503 por falta de configuração).
+  - **Arquivos:** `start/api/lib/aovivo.php` (novo), `start/api/index.php`, `scripts/build.mjs`, `scripts/publicar_start.py`, `motor1-diagnostico/onboarding/apresentacao.js` e `.css`, `motor1-diagnostico/gerador/gerador.js`, `start/testes/teste-api-abuso.mjs`, `start/testes/qa_start.py`, ADR-015, `AGENTS.md`.
+  - **Para voltar:** `git revert` do commit deste PR (o anterior é o do PR-031) e `npm run publicar:start`. As respostas gravadas continuam no mesmo formato; só a chave `versao` do onboarding fica sobrando.
 - **Identidade da logo no processo inicial e assistente sem chamada de emergência (09/12 noite, ADR-013 e ADR-014, pedidos do Viny):**
   - **Identidade (ADR-014):** a LP modelo do cliente de exames de imagem do teste saía com banner escuro, letra serifada e o desenho de mapa do segmento, longe da marca (verde e petróleo sobre branco, nome em itálico forte, símbolo de lâminas inclinadas).
     - **Motor:** lê agora, numa lista fechada, o fundo do banner, o estilo de letra (seis pares de fontes) e o grafismo do símbolo (`laminas` ou `arcos`, no lugar do motion graphic do segmento). Também as cores da marca, com contraste garantido e sem cor neutra nem vetada.
@@ -142,6 +150,7 @@
 - **Servidor e DNS:** `servidor/cpanel.py`, `servidor/cloudflare.py` (token em `.segredos/credenciais.env`, fora do git; INSTALAR.md).
 
 ## Decisões desta sessão (já gravadas em ADR)
+- 10/12: várias pessoas preenchem o mesmo onboarding no start, com trava por parte e sinal a cada 2 s (ADR-015). Revoga ali a regra "uma pessoa preenche por vez" do ADR-008.
 - 09/12: identidade visual da logo lida no processo inicial e aplicada na página (banner, letra, grafismo do símbolo e cores), numa lista fechada (ADR-014).
 - 09/12: nenhuma página indica SAMU, bombeiros ou pronto-socorro; toda resposta leva ao WhatsApp; só o CVV 188 para quem fala em se matar (ADR-013).
 - 09/12: LP modelo da reunião no modelo elegante, publicada pelo start, com assistente de IA por texto e áudio (ADR-012).

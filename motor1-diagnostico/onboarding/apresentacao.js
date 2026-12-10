@@ -1,13 +1,15 @@
 /* Apresentação do onboarding · interface (navegador). Depende de MotorDiagnostico e OnboardingW7.
    Abre em tela cheia sobre o Gerador: OnboardingDeck.abrir(diagnostico, { ativos, cssLaudo }).
    Salva cada resposta neste aparelho (localStorage), recupera ao reabrir, exporta e importa rascunho,
-   e gera o Mapa do Onboarding (HTML para o cliente + JSON para o próximo motor). Uma pessoa preenche por vez.
-   No start.win7.ai (opcoes.sistema, ADR-008) cada resposta e o Mapa também vão para o projeto salvo no sistema. */
+   e gera o Mapa do Onboarding (HTML para o cliente + JSON para o próximo motor).
+   No start.win7.ai (opcoes.sistema, ADR-008) cada resposta e o Mapa também vão para o projeto salvo no sistema.
+   Lá várias pessoas preenchem juntas (ADR-015): cada pergunta é uma parte com trava (uma pessoa por parte), as outras
+   acompanham as respostas chegando a cada ~2 s, e o topo mostra quem está no onboarding. */
 (function () {
   'use strict';
   var M = window.MotorDiagnostico, O = window.OnboardingW7;
   var esc = M.esc, md = M.md, moeda = M.moeda;
-  var st = { diag: null, r: null, slides: [], i: 0, dir: 1, ativos: {}, cssLaudo: '', logoCliente: '', notas: false, gaveta: false, chave: '', timer: null, tAnima: null, mapa: null, el: null, ajuste: false, sistema: null, tSistema: null, enviando: false, denovo: false };
+  var st = { diag: null, r: null, slides: [], i: 0, dir: 1, ativos: {}, cssLaudo: '', logoCliente: '', notas: false, gaveta: false, chave: '', timer: null, tAnima: null, mapa: null, el: null, ajuste: false, sistema: null, tSistema: null, enviando: false, denovo: false, aba: '', vivo: null, substituir: false };
   var MOVIMENTO = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   // ---------------------------------------------------------------- utilidades
@@ -18,6 +20,7 @@
     for (var i = 0; i < partes.length - 1; i++) { if (o[partes[i]] === null || typeof o[partes[i]] !== 'object') o[partes[i]] = {}; o = o[partes[i]]; }
     o[partes[partes.length - 1]] = valor;
     if (!st.r.data_reuniao) st.r.data_reuniao = new Date().toLocaleDateString('pt-BR');
+    tocarParte();
     salvar();
   }
   function hora() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
@@ -26,7 +29,7 @@
     clearTimeout(st.timer); st.timer = null;
     st.r.atualizado_em = new Date().toISOString();
     var local = true;
-    try { localStorage.setItem(st.chave, JSON.stringify({ diagnostico: st.diag, respostas: st.r })); } catch (e) { local = false; }
+    try { localStorage.setItem(st.chave, JSON.stringify(copiaLocal())); } catch (e) { local = false; }
     if (st.sistema) { enviarAoSistema(false); return; }
     rotuloSalvo(local ? 'Salvo neste aparelho às ' + hora() : 'Não salvou neste navegador: exporte o rascunho', !local);
   }
@@ -41,15 +44,30 @@
     var sis = st.sistema; if (!sis) return;
     clearTimeout(st.tSistema); st.tSistema = null;
     if (st.enviando && !urgente) { st.denovo = true; return; }
+    var copia = JSON.parse(JSON.stringify(st.r)), v = st.vivo, extra = null;
+    if (v && st.substituir) extra = { aba: st.aba };
+    else if (v) {
+      var partes = mudadas();
+      if (!partes.length) { if (aoTerminar) aoTerminar(true); rotuloSalvo('Salvo no sistema às ' + hora(), false); soltarDepoisDeSalvar(); return; }
+      extra = { aba: st.aba, partes: partes };
+    }
+    var trocouTudo = !!(extra && !extra.partes);
     st.enviando = true; st.denovo = false;
-    sis.salvarRespostas(JSON.parse(JSON.stringify(st.r)), urgente === true).then(function () {
+    sis.salvarRespostas(copia, urgente === true, extra).then(function (r) {
       st.enviando = false; if (st.sistema !== sis) return;
+      if (v && st.vivo === v) confirmarGravacao(v, copia, extra, r || {}, trocouTudo);
       if (aoTerminar) aoTerminar(true);
       if (st.denovo) { despachar(); return; }
       rotuloSalvo('Salvo no sistema às ' + hora(), false);
+      soltarDepoisDeSalvar();
     }, function (e) {
       st.enviando = false; if (st.sistema !== sis) return;
       if (aoTerminar) aoTerminar(false);
+      if (e && e.status === 409 && v && st.vivo === v) {
+        // trocar todas as respostas (Apagar, importar) com outra pessoa no onboarding: volta para o que está no sistema
+        st.substituir = false; v.forcarTudo = true; v.versao = -1; batida();
+        rotuloSalvo('Não trocou as respostas: tem outra pessoa no onboarding', true); toast(e.message); return;
+      }
       var definitivo = e && (e.status === 400 || e.status === 404 || e.status === 413);
       rotuloSalvo(definitivo ? 'Não salvou no sistema: exporte o rascunho' : 'Sem conexão com o sistema: tentando de novo', true);
       if (!definitivo) st.tSistema = setTimeout(despachar, 8000);
@@ -60,7 +78,191 @@
     if (st.timer) salvarJa();
     if (st.sistema && (st.tSistema || st.denovo)) despachar(urgente);
   }
-  window.addEventListener('pagehide', function () { if (st.el && st.r) gravarPendente(true); });
+  window.addEventListener('pagehide', function () { if (st.el && st.r) { gravarPendente(true); sairAoVivo(true); } });
+
+  // ---------------------------------------------------------------- onboarding ao vivo (ADR-015)
+  // Cada pergunta é uma parte. Quem mexe numa parte pede a trava; as outras pessoas veem o aviso e a parte fica só para ver.
+  var PARTES_DO_SLIDE = { verba: ['verba'], pagina: ['pagina', 'servicos'], servicos: ['servicos'], regioes: ['regioes'], diferenciais: ['diferenciais'],
+    convenios: ['convenios'], depoimentos: ['depoimentos'], video: ['video'], confirmacoes: ['confirmacoes'], fim: ['fim'] };
+  var CHAVES_DA_PARTE = { verba: ['verba'], pagina: ['lp_base'], servicos: ['servicos'], regioes: ['cidades'], diferenciais: ['diferenciais'], convenios: ['convenios'],
+    depoimentos: ['depoimentos'], video: ['video_home'], confirmacoes: ['dados_cliente', 'dominio', 'confirmacoes'], fim: ['participantes', 'observacoes'] };
+  var ACOES_QUE_EDITAM = ['principal', 'excluir-servico', 'add-servico', 'add-cidade', 'base', 'escolher-dominio', 'add-dominio', 'confirmar-principal'];
+  var PESSOAIS = { _passo: 1 };
+  function parteDaChave(k) { for (var p in CHAVES_DA_PARTE) if (CHAVES_DA_PARTE[p].indexOf(k) >= 0) return p; return ''; }
+  function partesDoSlide(s) { return (s && PARTES_DO_SLIDE[s.id]) || []; }
+  function nomeDaParte(p) { for (var k = 0; k < st.slides.length; k++) if (st.slides[k].id === p) return st.slides[k].curto || st.slides[k].titulo; return p; }
+  function novaAba() {
+    var a = new Uint8Array(8);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(a); else for (var i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256);
+    return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  function json(x) { return x === undefined ? undefined : JSON.stringify(x); }
+  /** Cópia do aparelho, com as chaves que ainda não chegaram ao sistema (ao reabrir, só elas voltam por cima do sistema). */
+  function copiaLocal() { var c = { diagnostico: st.diag, respostas: st.r }; if (st.vivo) c.pendentes = mudadas(); return c; }
+  function fotografar(resp) { var b = {}; Object.keys(resp || {}).forEach(function (k) { b[k] = json(resp[k]); }); return b; }
+  /** As respostas do sistema passam pelo mesmo migrar da abertura: chave que falta não vira diferença falsa. */
+  function migrada(resp) { return resp ? O.migrar(JSON.parse(JSON.stringify(resp)), st.diag) : null; }
+  /** Chaves que mudaram nesta aba desde a última versão do sistema. */
+  function mudadas() {
+    var v = st.vivo, vistas = {}, out = [];
+    if (!v) return out;
+    Object.keys(st.r).concat(Object.keys(v.base)).forEach(function (k) {
+      if (vistas[k] || PESSOAIS[k]) return; vistas[k] = 1;
+      if (json(st.r[k]) !== v.base[k]) out.push(k);
+    });
+    return out;
+  }
+  function confirmarGravacao(v, copia, extra, r, trocouTudo) {
+    if (trocouTudo) { st.substituir = false; v.base = fotografar(copia); }
+    else (extra.partes || []).forEach(function (k) { v.base[k] = json(copia[k]); });
+    var recusadas = Object.keys(r.recusadas || {});
+    if (recusadas.length) {
+      // a parte estava com outra pessoa: fica a versão dela
+      recusadas.forEach(function (p) { v.forcar[p] = true; });
+      v.versao = -1;
+      toast(r.recusadas[recusadas[0]] + ' estava preenchendo ' + nomeDaParte(recusadas[0]) + ': ficou a resposta dela.');
+      batida();
+    }
+    else if (typeof r.versao === 'number' && r.anterior === v.versao) v.versao = r.versao;
+  }
+  /** Mexeu numa resposta: pede (ou mantém) a trava das partes deste slide. */
+  function tocarParte() {
+    var v = st.vivo; if (!v) return;
+    var ps = partesDoSlide(st.slides[st.i]); if (!ps.length) return;
+    v.toque = Date.now();
+    var novas = ps.filter(function (p) { return v.pedidas.indexOf(p) < 0; });
+    v.soltar = v.soltar.filter(function (p) { return ps.indexOf(p) < 0; });
+    if (novas.length) { v.pedidas = v.pedidas.concat(novas); batida(); }
+  }
+  function ehEdicao(el) {
+    if (!el || !el.closest || !el.closest('.dk-slide')) return false;
+    if (el.closest('input, textarea, select, [data-campo], [data-alterna]')) return true;
+    var a = el.closest('[data-acao]'); return !!(a && ACOES_QUE_EDITAM.indexOf(a.dataset.acao) >= 0);
+  }
+  function aoTocar(e) { if (st.vivo && ehEdicao(e.target)) tocarParte(); }
+  /** Trocou de slide: as partes do anterior são soltas assim que o que falta gravar chegar ao sistema. */
+  function soltarPartesDoSlide(anterior) {
+    var v = st.vivo; if (!v) return;
+    var ficam = partesDoSlide(st.slides[st.i]);
+    v.soltar = v.soltar.concat(partesDoSlide(anterior).filter(function (p) { return ficam.indexOf(p) < 0 && v.pedidas.indexOf(p) >= 0; }));
+    soltarDepoisDeSalvar();
+  }
+  function soltarDepoisDeSalvar() {
+    var v = st.vivo; if (!v || !v.soltar.length || st.timer || st.tSistema || st.enviando) return;
+    var tirar = v.soltar; v.soltar = [];
+    v.pedidas = v.pedidas.filter(function (p) { return tirar.indexOf(p) < 0; });
+    batida();
+  }
+  /** Junta as respostas que vieram do sistema: nunca por cima do que esta aba mudou e ainda não gravou, nem da parte que ela segura. */
+  function aplicarRemoto(resp) {
+    var v = st.vivo, vistas = {}, mudou = [];
+    Object.keys(resp).concat(Object.keys(st.r)).forEach(function (k) {
+      if (vistas[k] || PESSOAIS[k]) return; vistas[k] = 1;
+      var novo = json(resp[k]), parte = parteDaChave(k), forcar = v.forcarTudo || (parte && v.forcar[parte]);
+      var sujo = json(st.r[k]) !== v.base[k];
+      v.base[k] = novo;
+      if (!forcar && (sujo || (parte && v.meu.indexOf(parte) >= 0))) return;
+      if (json(st.r[k]) === novo) return;
+      if (novo === undefined) delete st.r[k]; else st.r[k] = JSON.parse(novo);
+      mudou.push(k);
+    });
+    v.forcar = {}; v.forcarTudo = false;
+    return mudou;
+  }
+  function travaDoSlide(s) {
+    var v = st.vivo; if (!v) return '';
+    var ps = partesDoSlide(s);
+    for (var k = 0; k < ps.length; k++) if (v.travas[ps[k]]) return v.travas[ps[k]];
+    return '';
+  }
+  /** Parte com outra pessoa: aviso no topo do slide e os campos só para ver. */
+  function marcarTrava(slide, s) {
+    var quem = travaDoSlide(s);
+    slide.classList.toggle('dk-travado', !!quem);
+    if (!quem) return;
+    slide.insertAdjacentHTML('afterbegin', '<div class="dk-aviso-trava" role="status"><span class="ponto" aria-hidden="true"></span><div><b>' + esc(quem) + ' está preenchendo esta parte agora.</b> Acompanhe por aqui: as respostas aparecem sozinhas. Para não atrapalhar, esta parte fica só para ver.</div></div>');
+    slide.querySelectorAll('input, textarea, select, [data-campo], [data-alterna], [data-acao]').forEach(function (el) {
+      if (/INPUT|TEXTAREA|SELECT/.test(el.tagName) || el.dataset.campo || el.dataset.alterna || ACOES_QUE_EDITAM.indexOf(el.dataset.acao) >= 0) el.disabled = true;
+    });
+  }
+  function iniciais(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join(''); }
+  function outrasPessoas() { var v = st.vivo; return v ? v.pessoas.filter(function (p) { return !p.eu; }) : []; }
+  /** Topo: quem mais está no onboarding e em que parte. */
+  function desenharPessoas() {
+    var el = st.el && st.el.querySelector('.dk-pessoas'); if (!el) return;
+    // uma vez cada pessoa (com duas abas abertas, vale a que está preenchendo)
+    var porNome = {}, outros = [];
+    outrasPessoas().forEach(function (p) {
+      var ja = porNome[p.nome], edita = p.editando && p.editando.length;
+      if (!ja) { porNome[p.nome] = p; outros.push(p); }
+      else if (edita && !(ja.editando && ja.editando.length)) { outros[outros.indexOf(ja)] = p; porNome[p.nome] = p; }
+    });
+    el.hidden = !outros.length;
+    el.innerHTML = outros.length ? '<span class="rot">Também aqui</span>' + outros.slice(0, 3).map(function (p) {
+      var edita = p.editando && p.editando.length, onde = edita ? 'preenchendo ' + nomeDaParte(p.editando[0]) : (p.slide ? 'vendo ' + nomeDaParte(p.slide) : '');
+      return '<span class="dk-pessoa' + (edita ? ' edita' : '') + '" title="' + esc(p.nome + (onde ? ', ' + onde : '')) + '"><i aria-hidden="true">' + esc(iniciais(p.nome)) + '</i><span>' + esc(String(p.nome).split(' ')[0]) + (onde ? ' · ' + esc(onde) : '') + '</span></span>';
+    }).join('') + (outros.length > 3 ? '<span class="dk-pessoa mais">+' + (outros.length - 3) + '</span>' : '') : '';
+  }
+  function batida() {
+    var v = st.vivo; if (!v || !st.sistema || !st.sistema.aoVivo) return;
+    clearTimeout(v.timer); v.timer = null;
+    if (v.ocupado) { v.denovo = true; return; }
+    // solta as partes depois de 12 s sem mexer, se não houver nada para gravar nelas
+    if (v.pedidas.length && Date.now() - v.toque > 12000 && !st.timer && !st.tSistema && !st.enviando) v.pedidas = [];
+    var s = st.slides[st.i];
+    v.ocupado = true;
+    st.sistema.aoVivo({ aba: st.aba, slide: s ? s.id : '', editando: v.pedidas, versao: v.versao }).then(function (r) {
+      v.ocupado = false; if (st.vivo !== v) return;
+      receber(v, r || {}); agendar(v, false);
+    }, function (e) {
+      v.ocupado = false; if (st.vivo !== v) return;
+      if (e && e.status === 404) { pararAoVivo(); return; }
+      agendar(v, true);
+    });
+  }
+  function agendar(v, erro) {
+    clearTimeout(v.timer);
+    if (v.denovo) { v.denovo = false; v.timer = setTimeout(batida, 0); return; }
+    v.timer = setTimeout(batida, erro ? 6000 : (document.hidden ? 10000 : 2000));
+  }
+  function receber(v, r) {
+    var s = st.slides[st.i], travaAntes = travaDoSlide(s);
+    v.pessoas = r.pessoas || []; v.travas = r.travas || {}; v.meu = r.editando || [];
+    var negadas = r.negadas || [];
+    if (negadas.length) {
+      v.pedidas = v.pedidas.filter(function (p) { return negadas.indexOf(p) < 0; });
+      negadas.forEach(function (p) { v.forcar[p] = true; });
+      v.versao = -1; v.denovo = true;
+    }
+    var mudou = [];
+    if (r.respostas && r.respostas.schema === O.RESPOSTAS_SCHEMA) {
+      mudou = aplicarRemoto(migrada(r.respostas));
+      if (!negadas.length && typeof r.versao === 'number') v.versao = r.versao;
+      if (mudou.length) { try { localStorage.setItem(st.chave, JSON.stringify(copiaLocal())); } catch (e) { /* fica a do sistema */ } }
+    }
+    else if (typeof r.versao === 'number' && v.versao !== -1) v.versao = r.versao;
+    desenharPessoas();
+    if (st.el.hidden) return;
+    var ps = partesDoSlide(s), afeta = mudou.some(function (k) { var p = parteDaChave(k); return !p || ps.indexOf(p) >= 0; }) || (mudou.length > 0 && s && s.tipo === 'fim');
+    var foco = document.activeElement, digitando = foco && /INPUT|TEXTAREA/.test(foco.tagName) && st.el.querySelector('.dk-slide').contains(foco);
+    if ((afeta && !digitando) || travaDoSlide(s) !== travaAntes) desenhar(true);
+    else if (afeta) v.redesenhar = true;
+    if (negadas.length) toast((v.travas[negadas[0]] || 'Outra pessoa') + ' já está preenchendo ' + nomeDaParte(negadas[0]) + '. Acompanhe por aqui.');
+  }
+  function iniciarAoVivo(respostasDoSistema) {
+    pararAoVivo();
+    if (!st.sistema || !st.sistema.aoVivo) return;
+    st.aba = novaAba();
+    st.vivo = { timer: null, ocupado: false, denovo: false, versao: -1, base: fotografar(migrada(respostasDoSistema)), pessoas: [], travas: {}, meu: [], pedidas: [], soltar: [], toque: 0, forcar: {}, forcarTudo: false, redesenhar: false };
+    batida();
+  }
+  function pararAoVivo() { var v = st.vivo; if (!v) return; clearTimeout(v.timer); st.vivo = null; if (st.el) desenharPessoas(); }
+  function sairAoVivo(urgente) {
+    var v = st.vivo; if (!v || !st.sistema || !st.sistema.aoVivo) return;
+    st.sistema.aoVivo({ aba: st.aba, sair: true }, urgente === true).then(null, function () { /* some sozinha em 20 s */ });
+    pararAoVivo();
+  }
+  document.addEventListener('visibilitychange', function () { if (st.vivo && !document.hidden) batida(); });
   function baixar(nome, conteudo, tipo) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo })); a.download = nome;
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -483,7 +685,7 @@
     var el = document.createElement('div');
     el.className = 'dk'; el.id = 'dk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Apresentação do onboarding'); el.hidden = true;
     el.innerHTML = '<div class="dk-faixa" aria-hidden="true"><span class="a"></span><span class="v"></span><span class="g"></span><span class="b"></span></div>' +
-      '<header class="dk-topo"><img class="dk-logo" alt=""><div class="dk-cli"><b></b><span></span></div><div class="dk-prog" aria-hidden="true"></div><div class="dk-acoes"><span class="dk-salvo" aria-live="polite"></span>' +
+      '<header class="dk-topo"><img class="dk-logo" alt=""><div class="dk-cli"><b></b><span></span></div><div class="dk-prog" aria-hidden="true"></div><div class="dk-pessoas" hidden></div><div class="dk-acoes"><span class="dk-salvo" aria-live="polite"></span>' +
       '<button type="button" class="dk-btn" data-acao="salvar-agora" hidden title="Salva as respostas no sistema agora (elas também salvam sozinhas a cada mudança)">Salvar</button>' +
       '<button type="button" class="dk-btn" data-acao="roteiro">Roteiro</button><button type="button" class="dk-btn" data-acao="notas" aria-pressed="false" title="Notas de quem conduz (tecla N)">Notas</button><button type="button" class="dk-btn" data-acao="sair">Sair</button></div></header>' +
       faixaPulso() +
@@ -496,6 +698,12 @@
     el.addEventListener('click', aoClicar);
     el.addEventListener('input', aoDigitar);
     el.addEventListener('change', aoMudar);
+    el.addEventListener('pointerdown', aoTocar, true);
+    el.addEventListener('focusin', aoTocar, true);
+    el.addEventListener('focusout', function () {
+      var v = st.vivo; if (!v || !v.redesenhar) return;
+      setTimeout(function () { if (st.vivo === v && v.redesenhar && !st.el.querySelector('.dk-slide').contains(document.activeElement)) desenhar(true); }, 0);
+    });
     document.addEventListener('keydown', aoTeclar);
     var x0 = null, y0 = null;
     el.querySelector('.dk-palco').addEventListener('touchstart', function (e) { if (/INPUT|TEXTAREA/.test(e.target.tagName)) { x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
@@ -520,6 +728,14 @@
     st.el.querySelector('[data-acao="ant"]').disabled = st.i === 0;
     var prox = st.el.querySelector('[data-acao="prox"]'); prox.disabled = st.i === st.slides.length - 1; prox.textContent = st.i === st.slides.length - 2 ? 'Resumo' : 'Próximo';
     st.el.querySelector('.dk-gaveta ol').innerHTML = st.slides.map(function (x, k) { return '<li><button type="button" data-ir="' + k + '"' + (k === st.i ? ' aria-current="true"' : '') + '>' + (k + 1) + '. ' + esc(x.numero ? 'Pergunta ' + x.numero + ': ' + x.titulo : x.titulo) + '</button></li>'; }).join('');
+    if (st.vivo) {
+      st.vivo.redesenhar = false;
+      marcarTrava(slide, s);
+      st.el.querySelectorAll('.dk-gaveta [data-ir]').forEach(function (b) {
+        var q = travaDoSlide(st.slides[Number(b.dataset.ir)]);
+        if (q) b.insertAdjacentHTML('beforeend', '<span class="dk-gaveta-quem"> · ' + esc(String(q).split(' ')[0]) + ' preenchendo</span>');
+      });
+    }
     if (manterRolagem) palco.scrollTop = y; else { palco.scrollTop = 0; slide.focus({ preventScroll: true }); animarEntrada(slide); }
     painelAjuste();
   }
@@ -567,7 +783,12 @@
       requestAnimationFrame(passo);
     });
   }
-  function ir(k) { if (k < 0 || k >= st.slides.length || k === st.i) return; st.dir = k > st.i ? 1 : -1; st.i = k; st.r._passo = k; salvar(); desenhar(false); }
+  function ir(k) {
+    if (k < 0 || k >= st.slides.length || k === st.i) return;
+    var antes = st.slides[st.i];
+    st.dir = k > st.i ? 1 : -1; st.i = k; st.r._passo = k; salvar(); desenhar(false);
+    if (st.vivo) { soltarPartesDoSlide(antes); batida(); }
+  }
   function aoClicar(e) {
     var alt = e.target.closest('[data-alterna]');
     if (alt) { definir(alt.dataset.alterna, !obter(alt.dataset.alterna)); desenhar(true); return; }
@@ -592,7 +813,7 @@
     else if (acao === 'salvar-agora' && st.sistema) {
       if (st.timer) { clearTimeout(st.timer); st.timer = null; }
       st.r.atualizado_em = new Date().toISOString();
-      try { localStorage.setItem(st.chave, JSON.stringify({ diagnostico: st.diag, respostas: st.r })); } catch (er) { /* fica a do sistema */ }
+      try { localStorage.setItem(st.chave, JSON.stringify(copiaLocal())); } catch (er) { /* fica a do sistema */ }
       despachar(true, function (ok) { toast(ok ? 'Respostas salvas no sistema. Ficam no projeto, na aba Projetos do start.' : 'Não salvou agora: o sistema tenta de novo sozinho.'); });
     }
     else if (acao === 'add-servico') { var inp = st.el.querySelector('#dk-novo-servico'); var n = inp.value.trim(); if (n) { st.r.servicos.push({ nome: n, sugerido: false, confirmado: true, ordem: st.r.servicos.length }); salvar(); desenhar(true); } }
@@ -641,12 +862,13 @@
     else if (acao === 'baixar-json' && st.mapa) baixar('mapa-onboarding-' + st.r.cliente.slug + '.json', JSON.stringify(st.mapa.dados, null, 2), 'application/json');
     else if (acao === 'exportar') baixar('rascunho-onboarding-' + st.r.cliente.slug + '.json', JSON.stringify({ diagnostico: st.diag, respostas: st.r }, null, 2), 'application/json');
     else if (acao === 'apagar') {
+      if (outrasPessoas().length) { toast('Tem outra pessoa neste onboarding agora: apagar todas as respostas só quando você estiver sozinho.'); return; }
       var rotulo = st.sistema ? 'Apagar respostas' : 'Apagar deste aparelho';
       if (a.dataset.confirmar !== '1') { a.dataset.confirmar = '1'; a.textContent = st.sistema ? 'Confirmar: apagar as respostas' : 'Confirmar: apagar respostas deste aparelho'; setTimeout(function () { if (a.isConnected) { a.dataset.confirmar = ''; a.textContent = rotulo; } }, 4500); return; }
       try { localStorage.removeItem(st.chave); } catch (er) { /* nada a apagar */ }
       st.r = O.estadoInicial(st.diag); st.mapa = null; st.i = 0; desenhar(false);
       // no sistema, a versão anterior fica guardada no projeto (versões do onboarding)
-      if (st.sistema) { salvar(); toast('Respostas apagadas. A versão anterior fica guardada no sistema.'); }
+      if (st.sistema) { st.substituir = !!st.vivo; salvar(); toast('Respostas apagadas. A versão anterior fica guardada no sistema.'); }
       else toast('Respostas apagadas deste aparelho.');
     }
   }
@@ -670,7 +892,11 @@
     if (t.dataset && t.dataset.acao === 'importar' && t.files[0]) {
       var leitor = new FileReader();
       leitor.onload = function () {
-        try { var o = JSON.parse(leitor.result); if (!o.respostas || o.respostas.schema !== O.RESPOSTAS_SCHEMA) throw new Error('formato'); st.r = O.migrar(o.respostas, st.diag); st.mapa = null; salvar(); desenhar(false); toast('Rascunho importado.'); }
+        try {
+          if (outrasPessoas().length) { toast('Tem outra pessoa neste onboarding agora: importar um rascunho só quando você estiver sozinho.'); return; }
+          var o = JSON.parse(leitor.result); if (!o.respostas || o.respostas.schema !== O.RESPOSTAS_SCHEMA) throw new Error('formato');
+          st.r = O.migrar(o.respostas, st.diag); st.mapa = null; st.substituir = !!st.vivo; salvar(); desenhar(false); toast('Rascunho importado.');
+        }
         catch (er) { toast('Arquivo de rascunho inválido.'); }
       };
       leitor.readAsText(t.files[0], 'utf-8'); t.value = '';
@@ -708,7 +934,7 @@
     f.onload = function () { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast('Abra o Mapa e use Imprimir, Salvar como PDF.'); } setTimeout(function () { f.remove(); }, 60000); };
     f.srcdoc = st.mapa.html; document.body.appendChild(f);
   }
-  function fechar() { gravarPendente(false); st.el.hidden = true; document.documentElement.style.overflow = ''; }
+  function fechar() { gravarPendente(false); sairAoVivo(false); st.el.hidden = true; document.documentElement.style.overflow = ''; }
 
   function avisoRecuperou(origem) {
     return 'Respostas recuperadas ' + origem + '. Para começar do zero, use "' + (st.sistema ? 'Apagar respostas' : 'Apagar deste aparelho') + '" no resumo.';
@@ -727,16 +953,25 @@
       var doSistema = st.sistema && st.sistema.respostas && st.sistema.respostas.schema === O.RESPOSTAS_SCHEMA ? st.sistema.respostas : null;
       // a cópia mais nova vence: a do sistema (outra pessoa continuou) ou a deste aparelho (a internet caiu no meio)
       var escolhida = doSistema && (!local || String(doSistema.atualizado_em || '') >= String(local.atualizado_em || '')) ? doSistema : local;
+      // várias pessoas (ADR-015): a do aparelho só devolve as chaves que não chegaram ao sistema, nunca as respostas inteiras de outra hora
+      var pendentes = salvo && Array.isArray(salvo.pendentes) ? salvo.pendentes : null;
+      if (doSistema && escolhida === local && pendentes) {
+        escolhida = JSON.parse(JSON.stringify(doSistema));
+        pendentes.forEach(function (k) { if (typeof k === 'string' && !PESSOAIS[k]) { if (local[k] === undefined) delete escolhida[k]; else escolhida[k] = local[k]; } });
+        escolhida._passo = local._passo;
+      }
       var origem = escolhida && escolhida === doSistema ? 'do sistema' : 'deste aparelho';
       var recuperou = !!escolhida;
       st.r = recuperou ? O.migrar(escolhida, diag) : O.estadoInicial(diag);
+      st.substituir = false;
       st.i = recuperou && typeof st.r._passo === 'number' ? Math.min(st.r._passo, st.slides.length - 1) : 0;
+      if (st.sistema) iniciarAoVivo(doSistema); else pararAoVivo();
       st.el.querySelector('.dk-logo').src = logo(); st.el.querySelector('.dk-logo').alt = vocab().marca;
       st.el.hidden = false; document.documentElement.style.overflow = 'hidden';
       desenhar(false);
       rotuloSalvo(st.sistema && doSistema ? 'Salvo no sistema' : '', false);
       st.el.querySelector('[data-acao="salvar-agora"]').hidden = !st.sistema;
-      if (st.sistema && escolhida && escolhida === local) enviarAoSistema(true);
+      if (st.sistema && escolhida && escolhida !== doSistema) enviarAoSistema(true);
       if (!st.urlPub && !M.urlModelo(diag)) {
         // sem link publicado: o modelo é montado aqui, com a logo e as cores do cliente
         var semCores = !(diag.lp_modelo && diag.lp_modelo.cores);

@@ -34,7 +34,7 @@ from publicar_pagina import garantir_addon, mkdir, pegar  # noqa: E402
 
 DOMINIO = "start.win7.ai"
 PASTA_DADOS = "start-cerebro-dados"  # na pasta da conta, fora da pasta pública do domínio
-PERMITIDO = {"index.html", "analise.html", "robo3.html", "robots.txt", ".htaccess", "api/index.php", "api/lib/base.php", "api/lib/assistente.php", "api/lib/identidade.php", "api/lib/copia.php", "api/lib/cron.php"}
+PERMITIDO = {"index.html", "analise.html", "robo3.html", "robots.txt", ".htaccess", "api/index.php", "api/lib/base.php", "api/lib/assistente.php", "api/lib/identidade.php", "api/lib/aovivo.php", "api/lib/copia.php", "api/lib/cron.php"}
 PHP_CLI = "/opt/cpanel/ea-php83/root/usr/bin/php"  # o PHP da linha de comando do cPanel (EasyApache), o mesmo do GoogleX
 CHAVE_LOCAL = RAIZ / ".segredos" / "start-copia.env"
 

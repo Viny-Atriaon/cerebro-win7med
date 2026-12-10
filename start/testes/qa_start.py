@@ -2,7 +2,9 @@
 
 Percorre o caminho que tinha falhado: entrar pelo convite, gerar o diagnóstico na Análise (fica salvo), apresentar o
 onboarding (cada resposta salva), gerar o mapeamento (salvo) e, em OUTRO navegador sem nada guardado, reabrir o projeto
-pela aba Projetos com as respostas. Tira prints em computador e celular e confere rolagem horizontal e erros de console.
+pela aba Projetos com as respostas. Depois, duas pessoas no MESMO onboarding (ADR-015): cada uma vê a outra, a parte que
+uma preenche fica travada para a outra, e as respostas das duas ficam. Tira prints em computador, tablet e celular e
+confere rolagem horizontal e erros de console.
 
 Uso: python start/testes/qa_start.py <pasta-dos-prints>      (rode antes: npm run build)
 Código de saída 1 se alguma etapa falhar.
@@ -45,6 +47,9 @@ def subir():
     token = secrets.token_hex(20)
     semente = {hashlib.sha256(token.encode()).hexdigest(): {"email": "", "nome": "Admin Teste", "papel": "admin", "expira": time.time() * 1000 + 3600e3, "criado_por": "qa"}}
     (dados / "convites-semente.json").write_text(json.dumps(semente), encoding="utf-8")
+    # a LP modelo que o Gerador publica sozinho (ADR-012) vai para uma pasta local, como o modelo.win7.ai no servidor
+    (dados / "modelo-publicado").mkdir()
+    (dados / "config.json").write_text(json.dumps({"modelo_raiz": str(dados / "modelo-publicado").replace("\\", "/"), "modelo_url": "http://127.0.0.1"}), encoding="utf-8")
     env = {**os.environ, "DADOS_DIR": str(dados), "START_DIST": str(RAIZ / "dist" / "start")}
     proc = subprocess.Popen([*comando_php(), "-S", f"127.0.0.1:{porta}", str(START / "roteador-dev.php")], cwd=RAIZ, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -56,6 +61,16 @@ def subir():
         except Exception:
             time.sleep(0.15)
     return base, token, dados, proc
+
+
+RUINS = []
+
+
+def contexto(nav, **kw):
+    """Contexto do navegador que anota toda resposta 5xx com o endereço (o console só diz "Failed to load resource")."""
+    ctx = nav.new_context(**kw)
+    ctx.on("response", lambda r: RUINS.append(f"{r.status} {r.request.method} {r.url.split('?')[0]}") if r.status >= 500 else None)
+    return ctx
 
 
 def responder(pg, fr, falhas, rot):
@@ -108,6 +123,104 @@ def sem_rolagem(pg, rot, falhas, onde):
         falhas.append(f"{rot}: rolagem horizontal de {sw}px em {onde}")
 
 
+def ir_ate(pg, fr, achar):
+    """Vai para o primeiro slide e avança até o título que passar em achar(título)."""
+    total = int(fr.locator(".dk-pontos").inner_text().split("/")[1])
+    for _ in range(total):
+        if not fr.locator('[data-acao="ant"]').first.is_enabled():
+            break
+        fr.locator('[data-acao="ant"]').first.click(); pg.wait_for_timeout(40)
+    for _ in range(total):
+        if achar(fr.locator(".dk-slide h2, .dk-slide h1").first.inner_text()):
+            return True
+        fr.locator('[data-acao="prox"]').click(); pg.wait_for_timeout(60)
+    return False
+
+
+def apresentar_projeto(pg, base):
+    pg.goto(base + "/#projetos")
+    pg.wait_for_selector('.projeto [data-acao="abrir"]')
+    pg.click('.projeto [data-acao="abrir"]')
+    fr = pg.frame_locator("#v-analise iframe")
+    fr.locator("#msg-sistema.ok").wait_for(timeout=10000)
+    fr.locator("#apresentar").click()
+    fr.locator("#dk:not([hidden])").wait_for()
+    return fr
+
+
+def rolagem_no_quadro(pg, rot, falhas, onde):
+    quadro = pg.frame_locator("#v-analise iframe").locator("#dk")
+    sw = quadro.evaluate("e => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, e.scrollWidth - e.clientWidth)")
+    if sw > 1:
+        falhas.append(f"{rot}: rolagem horizontal de {sw}px em {onde}")
+
+
+def ao_vivo(nav, base, senha, tok_equipe, pasta, falhas, erros):
+    """Duas pessoas no mesmo onboarding: a do computador preenche os convênios, a do celular vê a trava e preenche a verba."""
+    ca = contexto(nav, viewport={"width": 1440, "height": 900})
+    cb = contexto(nav, viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+    a, b = ca.new_page(), cb.new_page()
+    for pg in (a, b):
+        pg.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
+        pg.on("pageerror", lambda e: erros.append(str(e)))
+    a.goto(base + "/"); a.wait_for_selector("#porta-entrar:not([hidden])")
+    a.fill("#en-email", "admin@teste.local"); a.fill("#en-senha", senha); a.click("#form-entrar button[type=submit]")
+    a.wait_for_selector("#abas:not([hidden])")
+    b.goto(base + "/#convite=" + tok_equipe); b.wait_for_selector("#porta-convite:not([hidden])")
+    b.fill("#ac-nome", "Pessoa da Equipe"); b.fill("#ac-senha", "senha-da-equipe-qa1"); b.fill("#ac-senha2", "senha-da-equipe-qa1")
+    b.click("#form-aceitar button[type=submit]"); b.wait_for_selector("#abas:not([hidden])")
+    fa, fb = apresentar_projeto(a, base), apresentar_projeto(b, base)
+    convenios = lambda t: t.startswith("Convênios")
+    if not (ir_ate(a, fa, convenios) and ir_ate(b, fb, convenios)):
+        falhas.append("ao vivo: não achei o slide de convênios"); ca.close(); cb.close(); return
+    a.wait_for_timeout(2600)
+    if "Pessoa" not in fa.locator(".dk-pessoas").text_content() or "Admin" not in fb.locator(".dk-pessoas").text_content():
+        falhas.append(f"ao vivo: uma pessoa não vê a outra no topo ({fa.locator('.dk-pessoas').inner_text()!r} · {fb.locator('.dk-pessoas').inner_text()!r})")
+    # a pessoa do computador muda os convênios: a do celular vê a trava e a resposta chegando
+    fa.locator('[data-campo="convenios.situacao"][data-valor="nao"]').click()
+    a.wait_for_timeout(4200)
+    aviso = fb.locator(".dk-aviso-trava")
+    if aviso.count() != 1 or "Admin Teste está preenchendo" not in aviso.inner_text():
+        falhas.append("ao vivo: a outra pessoa não viu o aviso de quem está preenchendo")
+    if not fb.locator('[data-campo="convenios.situacao"][data-valor="sim"]').is_disabled():
+        falhas.append("ao vivo: a parte travada continuou editável para a outra pessoa")
+    if fb.locator('[data-campo="convenios.situacao"][data-valor="nao"]').get_attribute("aria-pressed") != "true":
+        falhas.append("ao vivo: a resposta dos convênios não chegou sozinha na outra tela")
+    if "preenchendo" not in fb.locator(".dk-pessoas").inner_html():
+        falhas.append("ao vivo: o topo não mostra que a outra pessoa está preenchendo")
+    rolagem_no_quadro(b, "cel", falhas, "onboarding com a parte travada")
+    a.screenshot(path=str(pasta / "start-pc-12-aovivo-preenchendo.png"))
+    b.screenshot(path=str(pasta / "start-cel-12-aovivo-travado.png"))
+    b.set_viewport_size({"width": 768, "height": 1024}); b.wait_for_timeout(500)
+    rolagem_no_quadro(b, "tablet", falhas, "onboarding com a parte travada")
+    b.screenshot(path=str(pasta / "start-tab-12-aovivo-travado.png"))
+    b.set_viewport_size({"width": 375, "height": 812}); b.wait_for_timeout(300)
+    # ao mesmo tempo, a do celular preenche a verba (outra parte, livre)
+    if not ir_ate(b, fb, lambda t: "investir" in t):
+        falhas.append("ao vivo: não achei o slide da verba"); ca.close(); cb.close(); return
+    fb.locator('input[data-campo="verba.mensal"]').fill("4.500")
+    fb.locator('input[data-campo="verba.mensal"]').blur()
+    fa.locator('[data-campo="convenios.situacao"][data-valor="sim"]').click()
+    a.wait_for_timeout(4500)
+    if not ir_ate(a, fa, lambda t: "investir" in t) or fa.locator('input[data-campo="verba.mensal"]').input_value() != "4.500":
+        falhas.append("ao vivo: a verba preenchida no celular não chegou no computador")
+    if not ir_ate(b, fb, convenios):
+        falhas.append("ao vivo: o celular não voltou aos convênios")
+    b.wait_for_timeout(2600)
+    if fb.locator('[data-campo="convenios.situacao"][data-valor="sim"]').get_attribute("aria-pressed") != "true":
+        falhas.append("ao vivo: a última resposta dos convênios (feita no computador) não ficou")
+    if fb.locator(".dk-aviso-trava").count():
+        falhas.append("ao vivo: a trava não soltou quando a pessoa saiu da parte")
+    # quem sai some do topo da outra pessoa
+    fa.locator('[data-acao="sair"]').first.click()
+    b.wait_for_timeout(2800)
+    if not fb.locator(".dk-pessoas").is_hidden():
+        falhas.append("ao vivo: quem saiu continuou aparecendo no topo")
+    b.screenshot(path=str(pasta / "start-cel-13-aovivo-sozinho.png"))
+    fb.locator('[data-acao="sair"]').first.click()
+    ca.close(); cb.close()
+
+
 def main() -> int:
     pasta = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else RAIZ / "saida" / "qa-start"
     pasta.mkdir(parents=True, exist_ok=True)
@@ -121,7 +234,7 @@ def main() -> int:
         with sync_playwright() as p:
             nav = p.chromium.launch()
             # ---------------- 1. computador: convite, análise, onboarding, mapeamento
-            ctx = nav.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+            ctx = contexto(nav, viewport={"width": 1440, "height": 900}, accept_downloads=True)
             pg = ctx.new_page()
             pg.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
             pg.on("pageerror", lambda e: erros.append(str(e)))
@@ -229,13 +342,15 @@ def main() -> int:
             pg.check('input[name="modo-acesso"][value="convite"]')
             pg.click("#form-convite button[type=submit]")
             pg.wait_for_selector("#link-convite:not([hidden])")
+            tok_equipe = re.search(r"#convite=([a-f0-9]{40})", pg.inner_text("#link-convite-texto"))
+            tok_equipe = tok_equipe.group(1) if tok_equipe else ""
             pg.wait_for_timeout(450)
             pg.screenshot(path=str(pasta / "start-pc-06-equipe.png"))
             sem_rolagem(pg, "pc", falhas, "equipe")
             ctx.close()
 
             # ---------------- 2. outro computador, sem nada guardado: reabre o projeto
-            ctx2 = nav.new_context(viewport={"width": 1440, "height": 900})
+            ctx2 = contexto(nav, viewport={"width": 1440, "height": 900})
             pg2 = ctx2.new_page()
             pg2.on("console", lambda m: erros.append(m.text) if m.type == "error" else None)
             pg2.on("pageerror", lambda e: erros.append(str(e)))
@@ -277,7 +392,7 @@ def main() -> int:
             ctx2.close()
 
             # ---------------- 3. celular: entrar, projetos e equipe
-            ctx3 = nav.new_context(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+            ctx3 = contexto(nav, viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
             pg3 = ctx3.new_page()
             pg3.on("pageerror", lambda e: erros.append(str(e)))
             pg3.goto(base + "/")
@@ -320,13 +435,19 @@ def main() -> int:
             pg3.wait_for_selector("#porta-entrar:not([hidden])")
             ctx3.close()
 
+            # ---------------- 3b. duas pessoas no mesmo onboarding ao mesmo tempo (ADR-015)
+            if not tok_equipe:
+                falhas.append("ao vivo: o convite da equipe não trouxe o link")
+            else:
+                ao_vivo(nav, base, senha, tok_equipe, pasta, falhas, erros)
+
             # ---------------- 4. acesso de administrador com senha temporária (scripts/acessos_start.py), 19/11
             temp = "Qwer-Tyu2-Asdf"
             h = subprocess.run([*comando_php(), "-r", "echo password_hash(getenv('W7_S'), PASSWORD_DEFAULT);"], env={**os.environ, "W7_S": temp},
                                capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
             (dados / "usuarios-semente.json").write_text(json.dumps([{"email": "temp-admin@teste.local", "nome": "Administrador", "papel": "admin", "hash": h}]), encoding="utf-8")
             for largura, altura, rot in [(1440, 900, "pc"), (375, 812, "cel")]:
-                ctx4 = nav.new_context(viewport={"width": largura, "height": altura})
+                ctx4 = contexto(nav, viewport={"width": largura, "height": altura})
                 pg4 = ctx4.new_page()
                 pg4.on("pageerror", lambda e: erros.append(str(e)))
                 pg4.goto(base + "/")
@@ -350,7 +471,9 @@ def main() -> int:
                 senha_p = pg4.inner_text("#cred-senha")
                 if not re.fullmatch(r"[a-zA-Z2-9]{4}-[a-zA-Z2-9]{4}-[a-zA-Z2-9]{4}", senha_p):
                     falhas.append(f"{rot}: a senha temporária da pessoa nova não apareceu ({senha_p!r})")
-                if "senha temporária" not in pg4.inner_text("#lista-pessoas"):
+                try:
+                    pg4.locator(f'#lista-pessoas .pessoa:has-text("temp-{rot}@teste.local") .selo.pend').wait_for(timeout=5000)
+                except Exception:
                     falhas.append(f"{rot}: a lista não marca quem está com a senha temporária")
                 botao = pg4.locator(f'[data-redefinir="temp-{rot}@teste.local"]')
                 botao.click(); botao.click()
@@ -381,6 +504,8 @@ def main() -> int:
     erros_reais = [e for e in erros if "favicon" not in e]
     if erros_reais:
         falhas.append(f"erros de console: {erros_reais[:5]}")
+    if RUINS:
+        falhas.append(f"respostas com erro do servidor: {sorted(set(RUINS))[:8]}")
     for f in falhas:
         print("❌ " + f)
     print(f"prints em {pasta}")

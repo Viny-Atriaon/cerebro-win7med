@@ -5,6 +5,7 @@
 //   /api/projetos (lista e salvar diagnóstico) · /api/projetos/<id> · .../onboarding · .../mapa · .../pasta · .../arquivar
 //   /api/projetos/<id>/modelo (publica a LP modelo elegante em modelo.win7.ai, ADR-012)
 //   /api/projetos/<id>/identidade (lê a identidade visual da logo com o Gemini, ADR-014)
+//   /api/projetos/<id>/aovivo (quem está no onboarding e a trava de cada parte, ADR-015)
 //   /api/assistente/perguntar · /ouvir · /falar (abertas, chamadas das páginas: o assistente do Gemini, ADR-012)
 //   /api/pastas (lista e criar) · /api/pastas/<id>/renomear · /api/pastas/<id>/apagar (só vazia)
 //   /api/equipe · /api/equipe/convites · /api/equipe/convites/cancelar · /api/equipe/situacao
@@ -13,6 +14,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/base.php';
 require_once __DIR__ . '/lib/assistente.php';
 require_once __DIR__ . '/lib/identidade.php';
+require_once __DIR__ . '/lib/aovivo.php';
 
 set_exception_handler(function (Throwable $e) {
     registrar('erro', 'excecao', ['mensagem' => mb_substr($e->getMessage(), 0, 300), 'linha' => $e->getLine()]);
@@ -369,7 +371,7 @@ if ($metodo === 'POST' && $caminho === '/api/projetos') {
     enviar(200, $r);
 }
 
-if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquivar|modelo|identidade))?$#', $caminho, $m)) {
+if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquivar|modelo|identidade|aovivo))?$#', $caminho, $m)) {
     [$tudo, $id] = $m; $parte = $m[2] ?? '';
     if ($metodo === 'GET' && $parte === '') {
         $p = ler_projeto($id);
@@ -378,26 +380,41 @@ if (preg_match('#^/api/projetos/([a-f0-9]{16})(?:/(onboarding|mapa|pasta|arquiva
         if (($_GET['versoes'] ?? '') !== '1') foreach (['versoes', 'versoes_onboarding'] as $k) $p[$k] = array_map(fn($v) => ['quando' => $v['quando'] ?? '', 'quem' => $v['quem'] ?? ''], $p[$k] ?? []);
         enviar(200, $p);
     }
+    if ($metodo === 'POST' && $parte === 'aovivo') rota_aovivo($id, $s);
     if ($metodo === 'PUT' && ($parte === 'onboarding' || $parte === 'mapa')) {
         $c = ler_corpo(3 * 1024 * 1024);
         $valor = $parte === 'onboarding' ? ($c['respostas'] ?? null) : ($c['dados'] ?? null);
         $schema = $parte === 'onboarding' ? SCHEMA_RESPOSTAS : SCHEMA_MAPA;
         if (!is_array($valor) || ($valor['schema'] ?? '') !== $schema) erro(400, 'FORMATO', 'Formato desconhecido.');
-        $r = com_trava(function () use ($id, $parte, $valor, $s) {
+        // várias pessoas no mesmo onboarding (ADR-015): a aba manda só as chaves que mudaram nela ("partes")
+        $aba = aovivo_aba_valida($c['aba'] ?? '');
+        $chaves = null;
+        if (array_key_exists('partes', $c)) {
+            if (!is_array($c['partes']) || count($c['partes']) > 60) erro(400, 'FORMATO', 'Partes inválidas.');
+            $chaves = array_values(array_unique(array_filter($c['partes'], fn($k) => is_string($k) && preg_match('/^[a-z_]{1,40}$/', $k) && $k !== 'schema')));
+        }
+        $r = com_trava(function () use ($id, $parte, $valor, $s, $aba, $chaves) {
             $p = ler_projeto($id);
             if (!$p || !empty($p['arquivado'])) return null;
+            $extra = [];
             if ($parte === 'onboarding') {
-                // cada sessão de onboarding (outra pessoa, ou 15 minutos parado) guarda a anterior: "Apagar respostas" nunca perde nada
                 $ant = $p['onboarding'] ?? null;
+                $junto = aovivo_juntar($id, $ant['respostas'] ?? null, $valor, $chaves, $aba);
+                if ($junto === 'acompanhado') return 'acompanhado';
+                // cada sessão de onboarding (outra pessoa, ou 15 minutos parado) guarda a anterior: "Apagar respostas" nunca perde nada
                 if ($ant && (($ant['atualizado_por'] ?? '') !== $s['nome'] || strtotime($ant['atualizado_em']) < time() - 900))
                     $p['versoes_onboarding'] = array_slice(array_merge([['quando' => $ant['atualizado_em'], 'quem' => $ant['atualizado_por'] ?? '', 'respostas' => $ant['respostas']]], $p['versoes_onboarding'] ?? []), 0, VERSOES_ONBOARDING);
-                $p['onboarding'] = ['respostas' => $valor, 'atualizado_em' => agora(), 'atualizado_por' => $s['nome']];
+                $anterior = (int) ($ant['versao'] ?? 0);
+                $p['onboarding'] = ['respostas' => $junto['respostas'], 'atualizado_em' => agora(), 'atualizado_por' => $s['nome'], 'versao' => $anterior + 1];
                 anotar($p, $s, 'onboarding', true);
+                aovivo_nova_versao($id, $anterior + 1);
+                $extra = ['versao' => $anterior + 1, 'anterior' => $anterior, 'recusadas' => (object) $junto['recusadas']];
             }
             else { $p['mapa'] = ['dados' => $valor, 'gerado_em' => agora(), 'gerado_por' => $s['nome']]; anotar($p, $s, 'mapeamento gerado'); }
             gravar_projeto($p);
-            return ['ok' => true, 'atualizado_em' => $p['atualizado_em']];
+            return ['ok' => true, 'atualizado_em' => $p['atualizado_em']] + $extra;
         });
+        if ($r === 'acompanhado') erro(409, 'ACOMPANHADO', 'Outra pessoa está neste onboarding agora: só dá para trocar todas as respostas quando ela sair.');
         if (!$r) erro(404, 'PROJETO', 'Projeto não encontrado.');
         enviar(200, $r);
     }
