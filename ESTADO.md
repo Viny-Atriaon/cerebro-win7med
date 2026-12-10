@@ -9,6 +9,7 @@
   - O onboarding ganhou o campo "E-mail de contato do cliente" (start publicado); rascunho antigo ganha o campo na mesma posição.
   - A etapa `entregas` apaga as sobras da rodada anterior antes de gerar (o roteiro A4 antigo ia junto no pacote).
   - **Teste de ponta a ponta com o cliente fictício:** entregas, etapa `equipe`, cópia real para o Mac Mini; a Alice já tem conversa com as quatro pessoas da equipe (nenhum envio cai em primeiro contato).
+  - **Envio de teste pendente:** o Viny aprovou mandar as 5 mensagens à equipe real com a marca "[TESTE do Cérebro · cliente fictício, pode ignorar]", mas a sessão de WhatsApp da Alice na Evolution caiu em 09/12 por volta das 22h (Brasília): "Connection Closed" e depois erro interno em todo envio; o número win7 segue enviando. Nada foi enviado. Reconectada a Alice, reenviar a partir do `avisos.json` do teste (os anexos seguem em `/private/tmp/cerebro-avisos/teste-cerebro-clinica-vertice/`) e depois apagar as duas pastas de teste no Mac Mini.
   - **Para voltar:** `git revert` do commit deste PR e `npm run publicar:start`.
 - **Pacote da equipe no fim do robô 3 (10/12, ADR-016, pedido do Viny):**
   - **Roteiros:** todos num PDF único 16:9 (`03-roteiros-de-video.pdf`), com os 9 blocos em 4 cenas de 10 a 20 s e o guia de gravação da Win7 Med anexado no fim. O roteiro A4 por página saiu das entregas.
