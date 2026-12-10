@@ -339,17 +339,18 @@
 - **Estado verificado neste ponto:**
   - `npm test`: Motor 1 ok, robô 3 com 80, API com 164 checagens (21 novas do ao vivo);
   - `qa:start` ok, com computador e celular no mesmo onboarding, sem rolagem lateral em 375, 768 e 1440 px;
-  - QA do onboarding público ok; `audit.sh`: 24 ✅ e 0 ❌.
+  - QA do onboarding público ok; `audit.sh`: 24 ✅ e 0 ❌;
+  - no ar: rota ao vivo recusa sem sessão (401) e sem o cabeçalho do site (403); `audit-runtime.sh --abuse`: 11 ✅ e 0 ❌.
 
 ## PR-033 · 10/12/2026 · Pacote da equipe no fim do robô 3 (ADR-016)
-- **Commit:** `36dd381` (junção de `a6f2a88`, `18daf7a` e `fec672a`) · **Tipo:** novo
+- **Commit:** `36dd381` (junção de `a6f2a88`, `18daf7a` e `fec672a`; complemento `6e30823`) · **Tipo:** novo
 - **O que entrou:**
   - roteiros de vídeo num PDF único 16:9 por cenas, com o guia de gravação da Win7 Med no fim;
   - plano do Google Meu Negócio (`gmn.json` validado pelo motor, `05-google-meu-negocio.pdf`);
   - etapa `equipe` (`--simular`, `--reenviar`, `--sem-googlex`): cópia para o Mac Mini e `avisos.json` para a Alice;
   - agente e skill do robô 3 com o rascunho no GoogleX (HostGator) e o envio dos avisos.
 - **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `roteiros.css`, `documentos.css`, `motor2-execucao/scripts/robo3.mjs`, `juntar_pdf.py`, `comprimir_guia.py`, `motor2-execucao/ativos/guia-gravacao-win7med.pdf`, exemplo `gmn.json`, `docs/equipe-avisos.exemplo.json`, teste do robô 3, agente, skill, ADR-016.
-- **Para voltar:** `git revert -m 1 36dd381`.
+- **Para voltar:** `git revert 6e30823` e `git revert -m 1 36dd381`.
 - **Estado verificado neste ponto:**
   - `npm test`: Motor 1 ok, robô 3 com 99, API com 164 checagens;
   - `audit.sh`: 24 ✅ e 0 ❌;
