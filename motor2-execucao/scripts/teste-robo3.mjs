@@ -264,6 +264,11 @@ const eqFotoRuim = clone(eqEx); eqFotoRuim.pessoas.campanha.foto = 'equipe/campa
 const eqMesma = clone(eqFoto); eqMesma.pessoas.gmn.numero = eqMesma.pessoas.campanha.numero;
 const avMesma = Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqMesma })).avisos.avisos;
 check(Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqFotoRuim })).erros.some((e) => /png, jpg ou webp/.test(e)) && avMesma.filter((a) => /^foto-/.test(a.id)).length === 1, 'foto em formato que o WhatsApp não mostra reprova; a mesma pessoa em dois papéis recebe a foto uma vez só');
+const eqRes = clone(eqFoto); eqRes.pessoas.resumo = [{ nome: 'Pessoa do resumo', numero: '5561900000009' }];
+const avR = Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqRes })), avsR = avR.avisos.avisos, res = avsR[avsR.length - 1];
+check(avR.erros.length === 0 && res.id === 'resumo-1' && res.tipo === 'texto' && avsR.filter((a) => /^foto-/.test(a.id)).every((a) => a.para.numero !== res.para.numero) &&
+  res.mensagem === 'Oi, Pessoa do resumo. Todos foram informados sobre o projeto Clínica Vértice Imagem. O que foi enviado:\n- Pessoa da campanha: a própria foto e a campanha de Google Ads (rascunho no GoogleX)\n- Pessoa do Google Meu Negócio: a própria foto, o plano do Google Meu Negócio (PDF) e os dados do cliente para o VoIP\n- Pessoa do projeto A e Pessoa do projeto B: o aviso de que o projeto está dividido entre a equipe e em fase final' &&
+  Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqFoto })).avisos.avisos.every((a) => !/^resumo/.test(a.id)), 'resumo por último para quem acompanha: projeto, quem recebeu o quê (iguais juntos), sem foto; sem a lista na configuração, não sai');
 const tmpFoto = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-fotos-'));
 fs.mkdirSync(path.join(tmpFoto, 'equipe')); fs.writeFileSync(path.join(tmpFoto, 'equipe', 'campanha.png'), 'png de teste');
 const fdE = fotosDaEquipe({ config: eqFoto, arquivo: path.join(tmpFoto, 'equipe-avisos.json') }, avsF);

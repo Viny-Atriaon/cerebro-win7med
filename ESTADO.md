@@ -5,6 +5,7 @@
 
 ## Último checkpoint
 - **Foto da própria pessoa nos avisos (11/12, adendo do ADR-016, pedido do Viny):** quem sobe a campanha e quem cuida do Google Meu Negócio recebem a própria foto (arte da equipe) logo antes da primeira mensagem; fotos em `.segredos/equipe/`, fora do git. Testado até a cópia para o Mac Mini, sem envio.
+- **Resumo final dos avisos (11/12, pedido do Viny):** por último, quem acompanha recebe "todos foram informados", o projeto e o que cada um recebeu, só se todos os avisos saíram. Hoje vai para o Viny; o Cleiton entra quando a Alice tiver conversa com ele (contato frio é bloqueado).
 - **Em avaliação: conector direto Cérebro → GoogleX** (rascunho subido assim que a campanha fica pronta, mesmo sem o site). Conselho de 5 agentes em 11/12: 5 votos "fazer com condições"; aguardando as decisões do Viny antes do plano.
 - **Dados do VoIP na mensagem do Google Meu Negócio (10/12, adendo do ADR-016, pedido do Viny):**
   - A Alice manda para quem cuida do Google Meu Negócio, logo depois do PDF, o e-mail de contato, o telefone fixo e o WhatsApp do cliente, só da ficha; o que faltar sai "não informado" e a etapa `equipe` alerta.

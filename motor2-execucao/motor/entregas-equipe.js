@@ -306,6 +306,25 @@
       var i = avisos.findIndex(function (a) { return a.para.numero === ft.numero; });
       if (i >= 0) avisos.splice(i, 0, { id: 'foto-' + ft.papel, para: avisos[i].para, tipo: 'arquivo', caminho: ctx.pastaEnvio + 'foto-' + ft.papel + ft.ext, legenda: '' });
     });
+    // resumo para quem acompanha (pedido do Viny, 11/12/2026): por último, só depois de todos os outros avisos saírem
+    var RESUMO = { campanha: ctx.googlex ? 'a campanha de Google Ads (rascunho no GoogleX)' : 'a campanha de Google Ads (CSV do Google Ads Editor)', gmn: 'o plano do Google Meu Negócio (PDF)', voip: 'os dados do cliente para o VoIP', projeto: 'o aviso de que o projeto está dividido entre a equipe e em fase final', foto: 'a própria foto' };
+    var grupos = [];
+    avisos.forEach(function (a) {
+      var item = RESUMO[a.id.replace(/-.*$/, '')], g = grupos.filter(function (x) { return x.numero === a.para.numero; })[0];
+      if (!g) { g = { numero: a.para.numero, nomes: [a.para.nome], itens: [] }; grupos.push(g); }
+      if (item && g.itens.indexOf(item) < 0) g.itens.push(item);
+    });
+    var linhas = [];
+    grupos.forEach(function (g) {
+      var igual = linhas.filter(function (l) { return l.itens.join('|') === g.itens.join('|'); })[0];
+      if (igual) igual.nomes = igual.nomes.concat(g.nomes); else linhas.push({ nomes: g.nomes.slice(), itens: g.itens });
+    });
+    function junta(l) { return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]; }
+    lista(p.resumo).forEach(function (x, i) {
+      var r = pessoa(x, 'resumo ' + (i + 1), 'resumo-' + (i + 1));
+      avisos.push({ id: 'resumo-' + (i + 1), para: r, tipo: 'texto', mensagem: 'Oi, ' + r.nome + '. Todos foram informados sobre o projeto ' + nome + '. O que foi enviado:\n' +
+        linhas.map(function (l) { return '- ' + junta(l.nomes) + ': ' + junta(l.itens); }).join('\n') });
+    });
     avisos.forEach(function (a) { var t = a.mensagem || a.legenda || ''; if (temTravessao(t) || /\p{Extended_Pictographic}/u.test(t)) erros.push('Aviso ' + a.id + ' com travessão ou emoji.'); if (a.legenda && a.legenda.length > 1024) erros.push('Aviso ' + a.id + ': legenda acima de 1024 caracteres.'); });
     return { erros: erros, alertas: alertas, avisos: { schema: 'w7-avisos', versao: 1, cliente: nome, slug: texto(c.slug), gerado_em: ctx.agora || new Date().toISOString(), numero_de_origem: origem, pasta_mac: ctx.pastaMac || '', avisos: avisos } };
   }
