@@ -376,3 +376,10 @@
 - **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `motor2-execucao/scripts/robo3.mjs`, `teste-robo3.mjs`, `docs/equipe-avisos.exemplo.json`, agente do robô 3, ADR-016.
 - **Para voltar:** `git revert b27fca7`.
 - **Estado verificado neste ponto:** `npm test`: Motor 1 ok, robô 3 com 105, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌; cópia real das fotos para o Mac Mini conferida no cliente fictício e apagada.
+
+## PR-036 · 11/12/2026 · Resumo final dos avisos (adendo do ADR-016)
+- **Commit:** `0e3b095` · **Tipo:** novo
+- **O que entrou:** itens `resumo-N` no fim do `avisos.json` para `pessoas.resumo`: projeto e o que cada pessoa recebeu, com quem recebeu o mesmo numa linha só; o agente só envia se todos os outros avisos saíram.
+- **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `teste-robo3.mjs`, agente do robô 3, `docs/equipe-avisos.exemplo.json`, ADR-016.
+- **Para voltar:** `git revert 0e3b095`.
+- **Estado verificado neste ponto:** `npm test`: Motor 1 ok, robô 3 com 106, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌.
