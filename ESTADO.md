@@ -1,12 +1,19 @@
 # ESTADO — Cérebro Win7 Med
-> Atualizado em: 10/12/2026 · Fase atual: onboarding do start com várias pessoas ao mesmo tempo (ADR-015); LP modelo com a identidade visual lida da logo (ADR-014) e assistente sem chamada de emergência (ADR-013); LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
+> Atualizado em: 11/12/2026 · Fase atual: conector direto Cérebro → GoogleX no robô 3 (ADR-017); onboarding do start com várias pessoas ao mesmo tempo (ADR-015); LP modelo com a identidade visual lida da logo (ADR-014) e assistente sem chamada de emergência (ADR-013); LP modelo da reunião no modelo elegante, publicada pelo start, com o assistente de IA do Gemini (ADR-012); toda página do robô 3 sai inteligente (ADR-011); páginas do robô 3 no modelo elegante por segmento (ADR-010); start.win7.ai com projetos salvos (ADR-008); repositório público (ADR-009)
 > Teste de validade: uma sessão nova retoma o trabalho lendo SÓ AGENTS.md + este arquivo.
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
 - **Foto da própria pessoa nos avisos (11/12, adendo do ADR-016, pedido do Viny):** quem sobe a campanha e quem cuida do Google Meu Negócio recebem a própria foto (arte da equipe) logo antes da primeira mensagem; fotos em `.segredos/equipe/`, fora do git. Testado até a cópia para o Mac Mini, sem envio.
 - **Resumo final dos avisos (11/12, pedido do Viny):** por último, quem acompanha recebe "todos foram informados", o projeto e o que cada um recebeu, só se todos os avisos saíram. Hoje vai para o Viny; o Cleiton entra quando a Alice tiver conversa com ele (contato frio é bloqueado).
-- **Em avaliação: conector direto Cérebro → GoogleX** (rascunho subido assim que a campanha fica pronta, mesmo sem o site). Conselho de 5 agentes em 11/12: 5 votos "fazer com condições"; aguardando as decisões do Viny antes do plano.
+- **Conector direto Cérebro → GoogleX (11/12, ADR-017, pedido do Viny; conselho 5 votos "fazer com condições"):**
+  - **Etapa nova `googlex`** (`robo3.mjs <pasta> googlex [--simular]`, `motor2-execucao/scripts/googlex.mjs`): monta por código o plano da campanha padrão (um grupo por página, URLs relativas `/` e `/<slug>/`), corta antes de enviar o que passa dos limites do GoogleX (com aviso; segue no CSV do Editor) e sobe o rascunho com o site pendente, referência `cerebro:<slug>:padrao` e Idempotency-Key estável. Grava `googlex.json`.
+  - **Cliente:** `cliente_id` do `googlex.json` ou o nome na lista do GoogleX; nenhum = `aguardando_cliente` (nunca cria); vários = para e lista. Sem `GOOGLEX_CHAVE`: avisa e segue com o CSV.
+  - **`publicar --dominio`** põe o link do site no rascunho pendente (`POST /rascunhos/{id}/site`); falha só avisa. **Etapa `equipe`** aceita o rascunho pendente (mensagem com a frase do contrato) e o `aguardando_cliente` (CSV com alerta). **Agente, passo 7:** etapa `googlex`; o MCP virou plano B.
+  - **Testado só com um GoogleX falso** (servidor local na regressão). O GoogleX real ainda não foi chamado: a chave de escopo `rascunho` não existe nesta máquina. Ao criar `.segredos/credenciais.env` do Cérebro, copiar junto as linhas do cPanel e da Cloudflare (INSTALAR.md).
+  - **Achado no GoogleX (outro repositório, não mexido):** `Util::telefoneBr` recusa todo número só de dígitos (o padrão de "todos iguais" ficou `^(\d)+$`), então o telefone do briefing vira pendência de chamada no rascunho. O Cérebro manda o telefone mesmo assim.
+  - **Para voltar:** `git revert` dos commits deste PR (código e documentos); nada foi publicado.
+  - **Estado verificado:** `npm test`: Motor 1 ok, robô 3 com 125, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌.
 - **Dados do VoIP na mensagem do Google Meu Negócio (10/12, adendo do ADR-016, pedido do Viny):**
   - A Alice manda para quem cuida do Google Meu Negócio, logo depois do PDF, o e-mail de contato, o telefone fixo e o WhatsApp do cliente, só da ficha; o que faltar sai "não informado" e a etapa `equipe` alerta.
   - O onboarding ganhou o campo "E-mail de contato do cliente" (start publicado); rascunho antigo ganha o campo na mesma posição.
@@ -161,11 +168,12 @@
 
 ## O que existe
 - **Motor 1** (ADR-003 a 006): `agente/AGENTE-DIAGNOSTICO-WIN7MED.md`, `motor1-diagnostico/motor/` (diagnóstico), `lp-modelo/` (LP modelo com as cores da logo e 3 bases de banner), `onboarding/` (roteiro, respostas, Mapa e apresentação ao vivo), `gerador/` (o Gerador), `scripts/` (comando do chat `cliente.mjs`, publicação e QA), `exemplos/` (fictícios).
-- **Robô 3** (ADR-007 e ADR-010): `agente/AGENTE-EXECUCAO-WIN7MED.md`, `motor2-execucao/motor/motor-execucao.js`, `motor2-execucao/motor/lp-elegante.js` e `motor2-execucao/elegante/` (modelo elegante por segmento), `motor2-execucao/scripts/robo3.mjs` (ler, ficha, entregas, publicar), exemplo fictício `motor2-execucao/exemplos/clinica-vertice/`, página de ativação `motor2-execucao/ativacao/robo3.html`.
+- **Robô 3** (ADR-007 e ADR-010): `agente/AGENTE-EXECUCAO-WIN7MED.md`, `motor2-execucao/motor/motor-execucao.js`, `motor2-execucao/motor/lp-elegante.js` e `motor2-execucao/elegante/` (modelo elegante por segmento), `motor2-execucao/scripts/robo3.mjs` (ler, ficha, entregas, googlex, publicar, equipe), `motor2-execucao/scripts/googlex.mjs` (conector direto, ADR-017), exemplo fictício `motor2-execucao/exemplos/clinica-vertice/`, página de ativação `motor2-execucao/ativacao/robo3.html`.
 - **start.win7.ai** (ADR-008): `start/index.html` (tela única: entrada, Início, Análise, Execução, Projetos, Equipe, batimento), `start/api/` (PHP), `start/roteador-dev.php` e `start/php-dev.ini` (PHP local), `start/testes/` (regressão de abuso, instância descartável e QA no navegador), `scripts/publicar_start.py`.
 - **Servidor e DNS:** `servidor/cpanel.py`, `servidor/cloudflare.py` (token em `.segredos/credenciais.env`, fora do git; INSTALAR.md).
 
 ## Decisões desta sessão (já gravadas em ADR)
+- 11/12: conector direto Cérebro → GoogleX: chave na máquina de quem roda o robô 3 (`.segredos/credenciais.env`); cliente fora do GoogleX espera e avisa, nunca é criado; só a campanha padrão sobe, a SKAG fica no CSV (ADR-017).
 - 10/12: quem cuida do Google Meu Negócio recebe também e-mail, telefone fixo e WhatsApp do cliente para o VoIP; o onboarding pede o e-mail de contato (adendo do ADR-016).
 - 10/12: no fim do robô 3 saem os roteiros num PDF único com o guia de gravação, o plano do Google Meu Negócio, o rascunho no GoogleX e os avisos da Alice para a equipe (ADR-016).
 - 10/12: várias pessoas preenchem o mesmo onboarding no start, com trava por parte e sinal a cada 2 s (ADR-015). Revoga ali a regra "uma pessoa preenche por vez" do ADR-008.
@@ -177,7 +185,8 @@
 - 18/11: repositório público com história saneada e histórico privado (ADR-009).
 
 ## Próximos 3 passos (concretos, executáveis)
-- Rodar o robô 3 inteiro no próximo cliente real até os avisos: conferir o retorno do `montar_campanha` (id e link do rascunho) e as cinco mensagens da Alice chegando (campanha, Google Meu Negócio, VoIP e as duas da coordenação).
+- Conector GoogleX no real: o Viny cria no GoogleX a chave de escopo `rascunho` e põe `GOOGLEX_API` e `GOOGLEX_CHAVE` no `.segredos/credenciais.env` (com as linhas do cPanel e da Cloudflare); rodar `googlex --simular` e `googlex` num cliente de teste do GoogleX (nunca cliente real), conferir a sala do rascunho com o selo "Do Cérebro · site pendente", o `publicar --dominio` pondo o link e apagar o rascunho de teste.
+- Rodar o robô 3 inteiro no próximo cliente real até os avisos: conferir o rascunho da etapa `googlex` (id, link e avisos de corte) e as mensagens da Alice chegando (campanha, Google Meu Negócio, VoIP e as da coordenação).
 - A equipe testa o onboarding com duas pessoas no mesmo projeto, numa reunião real (ADR-015).
 0. A equipe testa o fluxo inicial com um cliente novo: Gerar na Análise, conferir o link da LP modelo (agora com a identidade da logo) e perguntar por texto e por áudio. Páginas de outros clientes já no ar com o 192 (núcleo de LPs, Lis) só mudam com pedido do Viny. Depois: expiração de 30 dias dos modelos do start no cron, IA nas páginas reais do robô 3 e o perfil de gastronomia quando aparecer cliente desse segmento.
 1. O Viny abre `.segredos/ACESSOS-START.html`, entra, cria a senha e adiciona a equipe pela aba Equipe. Se quiser, cancela em Equipe o convite antigo, o sem e-mail.
@@ -200,6 +209,7 @@
 ## Serviços externos (DEP-SERVICE-01)
 - **HostGator (cPanel da Win7):** domínios adicionais `modelo.win7.ai`, `previa.win7.ai` e `start.win7.ai`; dados do start em `start-cerebro-dados`, fora da pasta pública. Acesso por token (credenciais fora do git). Monitor: os publicadores conferem a página no ar; `npm run audit:runtime`.
 - **Google Gemini (AI Studio, a mesma chave da Lis):** assistente das páginas (ADR-012). Chave só no servidor (`segredos-ia.json`, 0600). Se cair, a página responde pelo catálogo.
+- **GoogleX (googlex.win7.ai, HostGator):** rascunho da campanha pela API v1 com chave de escopo `rascunho` (ADR-017), chave só em `.segredos/credenciais.env`. Se cair, a etapa `googlex` para com o motivo e a campanha segue no CSV do Editor.
 - **Cloudflare (zona win7.ai, conta da Win7, SSL Full):** registros A com proxy para o servidor (o IP de origem nunca vai para o código).
 - **GitHub (conta Viny-Atriaon):**
   - este repositório (público);

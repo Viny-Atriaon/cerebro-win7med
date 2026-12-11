@@ -45,7 +45,12 @@ CLOUDFLARE_TOKEN=
 # opcionais: sem elas, a pasta da conta vem do cPanel e o IP do servidor vem do registro de modelo.win7.ai
 CPANEL_HOME=
 SERVIDOR_IP=
+# robô 3, etapa googlex (ADR-017): rascunho da campanha no GoogleX com a chave de escopo "rascunho"
+GOOGLEX_API=https://googlex.win7.ai/api/v1
+GOOGLEX_CHAVE=
 ```
+Os scripts do servidor usam o primeiro `credenciais.env` que acharem (o do Cérebro antes do construtor-lp): mantenha as linhas do cPanel e da Cloudflare no mesmo arquivo das do GoogleX. Sem `GOOGLEX_CHAVE`, a etapa `googlex` só avisa e a campanha segue no CSV do Editor.
+
 Teste os dois acessos:
 ```bash
 python servidor/cpanel.py teste
