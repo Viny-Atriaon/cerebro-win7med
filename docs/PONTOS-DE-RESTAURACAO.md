@@ -369,3 +369,10 @@
   - `qa:start` e QA do onboarding público ok; `audit.sh`: 24 ✅ e 0 ❌;
   - start publicado com o campo novo; `audit-runtime.sh --abuse`: 11 ✅ e 0 ❌;
   - teste com o cliente fictício até a cópia real para o Mac Mini (pacote de 8 arquivos, sem sobras).
+
+## PR-035 · 11/12/2026 · Foto da própria pessoa nos avisos (adendo do ADR-016)
+- **Commit:** `b27fca7` · **Tipo:** novo
+- **O que entrou:** item `foto-<papel>` nos avisos (arquivo sem legenda, só para a própria pessoa, logo antes da primeira mensagem dela); fotos em `.segredos/equipe/`, caminho relativo à configuração; foto que falta para a etapa `equipe`; cópia renomeada para o Mac Mini.
+- **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `motor2-execucao/scripts/robo3.mjs`, `teste-robo3.mjs`, `docs/equipe-avisos.exemplo.json`, agente do robô 3, ADR-016.
+- **Para voltar:** `git revert b27fca7`.
+- **Estado verificado neste ponto:** `npm test`: Motor 1 ok, robô 3 com 105, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌; cópia real das fotos para o Mac Mini conferida no cliente fictício e apagada.
