@@ -6,6 +6,7 @@
 //              páginas no modelo elegante por segmento (ADR-010); --padrao volta ao modelo antigo (lp-modelo/modelo.html)
 //              e também o PDF único dos roteiros (16:9, com o guia de gravação) e o plano do Google Meu Negócio (gmn.json, ADR-016)
 //   publicar   --previa (modelo.win7.ai/previa/<token>/) · ponto de controle 2   |   --dominio <dominio.com.br>
+//   googlex    [--simular]: sobe o rascunho da campanha padrão para o GoogleX com o site pendente e grava googlex.json (ADR-017)
 //   equipe     [--simular] [--reenviar] [--sem-googlex]: confere o pacote, copia para o Mac Mini e grava avisos.json (ADR-016)
 // A IA escreve ficha.json, plano.json e gmn.json na pasta do cliente (agente/AGENTE-EXECUCAO-WIN7MED.md); o robô valida e monta.
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { carregarAtivos } from '../../motor1-diagnostico/scripts/gerar.mjs';
+import { etapaGooglex, siteNoGooglex } from './googlex.mjs';
 
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = path.resolve(M2, '..');
@@ -344,6 +346,8 @@ async function etapaPublicar(inv, L, args) {
   if (esc_ && esc_ !== dominio) console.log('⚠️  O domínio escolhido na reunião foi ' + esc_ + '; publicando em ' + dominio + '.');
   const r = py(['--dominio', dominio].concat(args.includes('--simular') ? ['--simular'] : []));
   if (r.status !== 0) process.exit(1);
+  // site no ar: o rascunho do GoogleX com o site pendente recebe o link (ADR-017); falha só avisa
+  await siteNoGooglex(inv, dominio, { simular: args.includes('--simular') });
 }
 function texto(x) { return x === undefined || x === null ? '' : String(x).trim(); }
 
@@ -365,23 +369,27 @@ export function conferirPacote(inv, args = []) {
   if (!/^https:\/\//.test(previa)) erros.push('Prévia não publicada: rode publicar --previa (o link vai na mensagem da campanha).');
   if (!fs.existsSync(naSaida(ARQ.roteiros))) erros.push('Falta o PDF dos roteiros (' + ARQ.roteiros + '): rode a etapa entregas.');
   if (!fs.existsSync(naSaida(ARQ.gmn))) erros.push('Falta o plano do Google Meu Negócio (' + ARQ.gmn + '): escreva o gmn.json e rode a etapa entregas.');
-  let googlex = null;
-  if (semGooglex) {
-    if (!fs.existsSync(naSaida(ARQ.csv))) erros.push('Falta o CSV do Google Ads Editor (' + ARQ.csv + '): rode a etapa entregas.');
-  } else if (!fs.existsSync(inv.googlex)) {
-    erros.push('Falta googlex.json: monte o rascunho no GoogleX (preparar_campanha e montar_campanha) e grave { cliente_id, rascunho_id, url }. Cliente fora do GoogleX: use --sem-googlex.');
+  let googlex = null, aguardandoCliente = false;
+  const semCsv = () => { if (!fs.existsSync(naSaida(ARQ.csv))) erros.push('Falta o CSV do Google Ads Editor (' + ARQ.csv + '): rode a etapa entregas.'); };
+  if (semGooglex) semCsv();
+  else if (!fs.existsSync(inv.googlex)) {
+    erros.push('Falta googlex.json: rode a etapa googlex (robo3.mjs <pasta> googlex), que sobe o rascunho da campanha padrão para o GoogleX com o site pendente. Cliente fora do GoogleX: use --sem-googlex.');
   } else {
-    try { googlex = lerJson(inv.googlex); } catch { googlex = {}; }
-    if (!(Number.isInteger(googlex.cliente_id) && googlex.cliente_id > 0 && Number.isInteger(googlex.rascunho_id) && googlex.rascunho_id > 0 && /^https:\/\/googlex\.win7\.ai\/\S*$/.test(texto(googlex.url))))
-      erros.push('googlex.json fora do formato: { "cliente_id": 85, "rascunho_id": 31, "url": "https://googlex.win7.ai/..." } (o rascunho vive no GoogleX, na HostGator).');
+    let g = {};
+    try { g = lerJson(inv.googlex) || {}; } catch { g = {}; }
+    // cliente ainda não cadastrado no GoogleX (ADR-017): a campanha vai como CSV, com alerta
+    if (g.status === 'aguardando_cliente' && !g.rascunho_id) { aguardandoCliente = true; semCsv(); }
+    else if (!(Number.isInteger(g.cliente_id) && g.cliente_id > 0 && Number.isInteger(g.rascunho_id) && g.rascunho_id > 0 && /^https:\/\/googlex\.win7\.ai\/\S*$/.test(texto(g.url)) && (g.site_pendente === undefined || typeof g.site_pendente === 'boolean')))
+      erros.push('googlex.json fora do formato: { "cliente_id": 85, "rascunho_id": 31, "url": "https://googlex.win7.ai/...", "site_pendente": true } (rode a etapa googlex; o rascunho vive no GoogleX, na HostGator).');
+    else googlex = g;
   }
   const enviados = [naSaida('avisos-enviados.json'), path.join(inv.pasta, 'avisos-enviados.json')].find((p) => fs.existsSync(p));
   if (enviados && !args.includes('--reenviar')) erros.push('Os avisos deste cliente já foram enviados (' + path.basename(enviados) + '). Para mandar de novo, use --reenviar.');
-  return { erros, previa, googlex: semGooglex ? null : googlex, semGooglex };
+  return { erros, previa, googlex: semGooglex ? null : googlex, semGooglex, aguardandoCliente };
 }
 
 /** Quem faz o quê (ADR-016): a campanha nunca passa pelo Mac Mini. */
-export const PAPEIS = 'Campanha = GoogleX na HostGator (googlex.win7.ai, rascunho pelo conector do GoogleX); Mac Mini = só a cópia do pacote e os avisos da Alice no WhatsApp.';
+export const PAPEIS = 'Campanha = GoogleX na HostGator (googlex.win7.ai, rascunho pela etapa googlex do robô 3); Mac Mini = só a cópia do pacote e os avisos da Alice no WhatsApp.';
 /** Fotos da equipe pedidas pelos avisos (`foto-<papel>`): caminho na configuração, relativo à pasta dela; só a própria pessoa recebe. */
 export function fotosDaEquipe(cfg, avisos) {
   const erros = [], copias = [], pastaCfg = path.dirname(cfg.arquivo || '.'), pessoas = (cfg.config || {}).pessoas || {};
@@ -414,16 +422,16 @@ async function etapaEquipe(inv, X, Q, args) {
   if (!slug) { console.log('❌ Cliente sem slug.'); process.exit(1); }
   const pastaMac = '/Users/Shared/cerebro-entregas/' + slug + '/', pastaEnvio = '/private/tmp/cerebro-avisos/' + slug + '/';
   const camp = X.campanhas(plano, f);
-  const r = Q.montarAvisos({ ficha: f, equipe: cfg.config, previa: pac.previa, googlex: pac.googlex, verba: camp.orcamento, pastaMac, pastaEnvio });
+  const r = Q.montarAvisos({ ficha: f, equipe: cfg.config, previa: pac.previa, googlex: pac.googlex, aguardando_cliente: pac.aguardandoCliente, verba: camp.orcamento, pastaMac, pastaEnvio });
   if (r.erros.length) { r.erros.forEach((e) => console.log('❌ ' + e)); process.exit(1); }
   (r.alertas || []).forEach((e) => console.log('⚠️  ' + e));
   const pacote = fs.readdirSync(inv.saida).filter((n) => /\.(pdf|csv)$/i.test(n) || n === '04-campanhas.json').map((n) => path.join(inv.saida, n));
-  const envio = [path.join(inv.saida, ARQ.gmn)].concat(pac.semGooglex ? [path.join(inv.saida, ARQ.csv)] : []);
+  const envio = [path.join(inv.saida, ARQ.gmn)].concat(pac.googlex ? [] : [path.join(inv.saida, ARQ.csv)]);
   // fotos da equipe (ficam em .segredos, ao lado da configuração): cada uma vai renomeada para o caminho que o aviso usa
   const fotos = fotosDaEquipe(cfg, r.avisos.avisos);
   if (fotos.erros.length) { fotos.erros.forEach((e) => console.log('❌ ' + e)); process.exit(1); }
   const leiame = ['Entregas do Cérebro Win7 · robô 3', 'Cliente: ' + r.avisos.cliente, 'Gerado em: ' + new Date().toLocaleString('pt-BR'), 'Prévia da página: ' + pac.previa,
-    'Campanha: ' + (pac.googlex ? 'rascunho no GoogleX, ' + pac.googlex.url : 'CSV do Google Ads Editor neste pacote (cliente ainda fora do GoogleX)'), '', 'Arquivos:'].concat(pacote.map((p) => '- ' + path.basename(p))).join('\n') + '\n';
+    'Campanha: ' + (pac.googlex ? 'rascunho no GoogleX, ' + pac.googlex.url + (pac.googlex.site_pendente ? ' (site pendente: a publicação fica travada até o link do site entrar)' : '') : 'CSV do Google Ads Editor neste pacote (cliente ainda fora do GoogleX)'), '', 'Arquivos:'].concat(pacote.map((p) => '- ' + path.basename(p))).join('\n') + '\n';
   console.log('📦 pacote: ' + pacote.length + ' arquivo(s) para ' + pastaMac);
   console.log('📤 para enviar: ' + envio.map((p) => path.basename(p)).join(', ') + ' em ' + pastaEnvio);
   r.avisos.avisos.forEach((a) => console.log('💬 ' + a.id + ' → ' + a.para.nome + ' (' + a.tipo + '): ' + ((a.mensagem || a.legenda || '').replace(/\n/g, ' | ') || path.basename(a.caminho))));
@@ -462,13 +470,14 @@ function acharPastaDoCliente(pedida) {
 async function principal() {
   let [pasta, etapa] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   if (pasta && !fs.existsSync(pasta)) { const achada = acharPastaDoCliente(pasta); if (achada) { console.log('📁 pasta do cliente encontrada: ' + path.relative(RAIZ, achada)); pasta = achada; } }
-  if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar|equipe [--previa | --dominio x | --simular | --reenviar | --sem-googlex]'); process.exit(2); }
+  if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar|googlex|equipe [--previa | --dominio x | --simular | --reenviar | --sem-googlex]'); process.exit(2); }
   const { L, O, X, E, Q } = await carregar();
   const inv = inventario(path.resolve(pasta), X, O);
   if (etapa === 'ler') return etapaLer(inv, X, O, L);
   if (etapa === 'ficha') return etapaFicha(inv, X);
   if (etapa === 'entregas' || etapa === 'pagina') return etapaEntregas(inv, X, L, O, E, process.argv.slice(2));
   if (etapa === 'publicar') return etapaPublicar(inv, L, process.argv.slice(2));
+  if (etapa === 'googlex') process.exit(await etapaGooglex(inv, { X, E }, process.argv.slice(2)));
   if (etapa === 'equipe') return etapaEquipe(inv, X, Q, process.argv.slice(2));
   console.log('Etapa desconhecida: ' + etapa); process.exit(2);
 }

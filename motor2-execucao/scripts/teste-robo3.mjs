@@ -3,9 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import http from 'node:http';
+import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { carregar, conferirPacote, inventario, limparSobras, fotosDaEquipe, ARQ, GUIA, PAPEIS } from './robo3.mjs';
+import * as GX from './googlex.mjs';
 
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = path.resolve(M2, '..');
@@ -305,6 +307,210 @@ const r4 = equipe('--simular'), r5 = equipe('--simular', '--reenviar');
 check(r3.status === 0 && /campanha → Pessoa da campanha \(arquivo\)/.test(r3.stdout) && r4.status === 1 && /já foram enviados/.test(r4.stdout) && r5.status === 0 && conferirPacote(inventario(tmpEq, X, O), []).erros.some((e) => /--reenviar/.test(e)), 'equipe recusa reenviar sem --reenviar; com --sem-googlex a campanha vai como CSV');
 fs.rmSync(tmpEq, { recursive: true, force: true });
 
+// ---------------------------------------------------------------- conector direto Cérebro → GoogleX (ADR-017), com um GoogleX FALSO
+// Nunca o GoogleX real: servidor http local em porta aleatória, que confere o que o contrato pede e responde como ele.
+const LGX = GX.LIMITES_GX;
+const pgx = GX.planoGooglex({ ficha, camp: campEx, mapa, diag, segmento: 'Saúde: exames de imagem' });
+const cgx = pgx.corpo || { plano: { grupos: [], extensoes: {}, configuracoes: {}, checklist: {} } }, ggx = cgx.plano.grupos, xgx = cgx.plano.extensoes;
+const dentroGx = (g) => g.palavras.length >= LGX.palavras_aceitas && g.palavras.length <= LGX.palavras && g.palavras.every((w) => w.includes(' ') && w === w.toLowerCase()) &&
+  g.titulos.length >= LGX.titulos_aceitos && g.titulos.length <= LGX.titulos && g.titulos.every((t) => t.length <= LGX.titulo && !GX.termoVetado(t)) && new Set(g.titulos.map((t) => t.toLowerCase())).size === g.titulos.length &&
+  g.descricoes.length >= LGX.descricoes_aceitas && g.descricoes.length <= LGX.descricoes && g.descricoes.every((t) => t.length <= LGX.descricao) && g.caminho1.length <= 15 && g.caminho2.length <= 15 && /^\/(?!\/)\S*$/.test(g.url_final);
+const principaisEx = plano.paginas[0].grupos.find((g) => g.intencao === 'geral').palavras.slice(0, 5).join();
+check(pgx.erros.length === 0 && ggx.length === 2 && ggx.every(dentroGx) && ggx.map((g) => g.url_final).join() === '/,/tomografia/' && ggx[0].palavras.slice(0, 5).join() === principaisEx &&
+  new Set(ggx.flatMap((g) => g.palavras)).size === ggx.reduce((a, g) => a + g.palavras.length, 0), 'GoogleX: plano montado por código da campanha padrão, um grupo por página, URLs relativas (/ e /tomografia/), as 5 principais primeiro, dentro dos limites e sem palavra repetida entre grupos');
+check(ggx[0].palavras.length === 15 && pgx.avisos.some((a) => /^Ressonância magnética: 5 palavra\(s\) fora do rascunho \(o GoogleX aceita até 15 por grupo, as 5 principais primeiro\): .*Seguem no CSV do Editor\.$/.test(a)) &&
+  pgx.avisos.some((a) => /^Tomografia: 3 descrições; o GoogleX pede 4/.test(a)) && pgx.avisos.some((a) => /^Negativas: o Cérebro não escreve negativas/.test(a)), 'GoogleX: o que passa dos limites é cortado antes de enviar, com aviso claro (segue no CSV do Editor)');
+check(cgx.site_pendente === true && !('lp_url' in cgx) && cgx.referencia === 'cerebro:clinica-vertice-imagem:padrao' && cgx.origem === 'cerebro' && cgx.orcamento_diario === campEx.orcamento.diario && cgx.localizacao === 'Rio Verde, GO' && cgx.raio_km === 40 &&
+  cgx.localizacoes_extras.includes('Jataí, GO') && !cgx.localizacoes_extras.some((x) => /^Rio Verde/.test(x)) && cgx.diferenciais.length > 0 && !cgx.diferenciais.some((d) => /Encaixe/.test(d)) && cgx.telefone === '64999990000' &&
+  cgx.plano.negativas.length === 0 && !('logo' in cgx) && !('imagens' in cgx) && cgx.plano.configuracoes.idiomas.join() === 'pt,en' && cgx.plano.configuracoes.agenda.length === 0 && ['conversao', 'gtm', 'ga4', 'observacoes'].every((k) => cgx.plano.checklist[k]) && !/[–—]/.test(JSON.stringify(cgx)),
+  'GoogleX: briefing com o site pendente e sem lp_url, referência cerebro:<slug>:padrao, verba diária do Mapa, "Cidade, UF", raio do diagnóstico, cidades do Mapa, só diferenciais confirmados, telefone que o Google aceita, pt e en, checklist, sem travessão');
+check(xgx.sitelinks.length === 4 && xgx.sitelinks.every((s) => /^\//.test(s.url) && s.texto.length <= 25 && s.desc1.length <= 35 && s.desc2.length <= 35 && !('descricao1' in s)) && xgx.sitelinks.find((s) => s.texto === 'Tomografia').url === '/tomografia/' &&
+  xgx.callouts.length >= 4 && xgx.callouts.length <= 8 && xgx.callouts.every((x) => x.length <= 25) && xgx.nome_empresa === 'Clínica Vértice Imagem', 'GoogleX: extensões no formato dele (4 sitelinks com caminho relativo e desc1/desc2, 4 a 8 frases, nome da empresa até 25)');
+// cortes e recusas por código: 12 páginas, título vetado, com símbolo ou repetido, palavra de 1 termo, página com poucas palavras, extensões demais
+const gFalso = (i, pal) => ({ nome: 'Serviço ' + i, pagina: 'Serviço ' + i, intencao: 'geral', url_final: 'https://dominio-a-definir.com.br/servico-' + i + '/', palavras: pal.flatMap((t) => [{ texto: t, tipo: 'Exata' }, { texto: t, tipo: 'Frase' }]),
+  anuncio: { titulos: Array.from({ length: 10 }, (_, k) => 'Título ' + k + ' do serviço ' + i), descricoes: ['Descrição um do serviço ' + i + '.', 'Descrição dois do serviço ' + i + '.'], caminho1: 'servico', caminho2: 'cidade' } });
+const gruposCorte = Array.from({ length: 12 }, (_, i) => gFalso(i + 1, Array.from({ length: 6 }, (_, k) => 'servico ' + (i + 1) + ' termo ' + (k + 1))));
+gruposCorte[0].anuncio.titulos = ['Exame Sem Riscos', '=Fórmula no título', 'Título 1 do serviço 1'].concat(gruposCorte[0].anuncio.titulos);
+gruposCorte[0].palavras.push({ texto: 'ressonancia', tipo: 'Frase' }, { texto: 'servico 3 termo 1', tipo: 'Frase' });
+gruposCorte[1].palavras = gruposCorte[1].palavras.slice(0, 6);
+const campCorte = { orcamento: { diario: 50 }, campanhas: [{ tipo: 'padrao', grupos: gruposCorte }, { tipo: 'skag', grupos: [] }],
+  sitelinks: Array.from({ length: 6 }, (_, i) => ({ texto: 'Serviço ' + (i + 1), descricao1: 'Detalhe ' + i, descricao2: i === 5 ? '' : 'Mais ' + i })), frases: Array.from({ length: 10 }, (_, i) => 'Frase ' + i).concat(['Resultado garantido']) };
+const pc = GX.planoGooglex({ ficha, camp: campCorte, mapa, diag, segmento: 'Saúde' }), gc = (pc.corpo || { plano: { grupos: [], extensoes: {} } }).plano;
+check(pc.erros.length === 0 && gc.grupos.length === 10 && gc.grupos.every(dentroGx) && !gc.grupos.some((g) => g.nome === 'Serviço 2') && gc.grupos[0].titulos.length === 10 && !gc.grupos[0].palavras.includes('ressonancia') && pc.avisos.some((a) => /^Serviço 3: palavra que já está em outro grupo fica só no primeiro: servico 3 termo 1\.$/.test(a)) &&
+  pc.avisos.some((a) => /Serviço 1: títulos fora do rascunho: "Exame Sem Riscos" \(termo vetado: sem riscos\), "=Fórmula no título" \(começa com símbolo\)/.test(a)) && pc.avisos.some((a) => /palavra de 1 termo fica fora .*ressonancia/.test(a)) &&
+  pc.avisos.some((a) => /^Serviço 2: grupo fora do rascunho, porque ficou com 3 palavra\(s\)/.test(a)) && pc.avisos.some((a) => /^1 página\(s\) além das 10 que o GoogleX aceita ficaram fora do rascunho: Serviço 12/.test(a)) &&
+  gc.extensoes.sitelinks.length === 4 && gc.extensoes.callouts.length === 8 && !gc.extensoes.callouts.includes('Resultado garantido') && pc.avisos.some((a) => /2 sitelink\(s\) além dos 4/.test(a)) && pc.avisos.some((a) => /frases de destaque fora do rascunho: "Resultado garantido" \(termo vetado: garantido\)/.test(a)),
+  'GoogleX: por código, título vetado, com símbolo ou repetido sai; palavra de 1 termo ou já usada em outro grupo sai; página com menos de 5 palavras fica fora; acima de 10 grupos, 4 sitelinks e 8 frases é cortado, tudo com aviso');
+check(GX.referenciaDe('a'.repeat(120)).length <= 80 && /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,79}$/.test(GX.referenciaDe('a'.repeat(120))) && GX.referenciaDe('Clínica São José') === 'cerebro:clinica-sao-jose:padrao' &&
+  GX.telefoneBr('(64) 0000-0000') === '' && GX.telefoneBr('(64) 99999-0000') === '64999990000' && GX.telefoneBr('(61) 3333-4444') === '6133334444' && GX.telefoneBr('(20) 3333-4444') === '' && GX.telefoneBr('(61) 2222-2222') === '',
+  'GoogleX: referência até 80 caracteres no formato aceito; telefone com DDD existente e fixo ou celular válido (o resto não vai)');
+const listaGx = [{ id: 85, nome: 'Clínica Vértice Imagem', contas: 1 }, { id: 90, nome: 'Outra Clínica de Teste', contas: 0 }];
+check(GX.acharCliente(listaGx, ['Clínica Vértice Imagem']).map((x) => x.id).join() === '85' && GX.acharCliente([{ id: '86', nome: 'Vertice Imagem' }], ['Clínica Vértice Imagem']).map((x) => x.id).join() === '86' &&
+  GX.acharCliente(listaGx, ['Clínica Sem Cadastro']).length === 0 && GX.acharCliente(listaGx.concat([{ id: 87, nome: 'CLINICA VERTICE IMAGEM' }]), ['Clínica Vértice Imagem']).length === 2 && GX.acharCliente([{ id: 91, nome: 'Vértice Imagem Odontologia' }], ['Clínica Vértice Imagem']).length === 0,
+  'GoogleX: cliente pelo nome sem acento; sem igual, tira "clínica" do começo dos dois lados; nome só parecido não casa; nenhum e mais de um ficam claros');
+
+const CHAVE_GX = 'mx_teste_' + crypto.randomBytes(20).toString('hex');
+function problemasDoCorpo(b) {
+  const out = [], p = b.plano || {}, rel = (u) => typeof u === 'string' && /^\/(?!\/)[^\s\\]*$/.test(u), vistas = new Set();
+  if (b.site_pendente !== true) out.push('site_pendente');
+  if ('lp_url' in b) out.push('lp_url com o site pendente');
+  if (!/^[A-Za-z0-9][A-Za-z0-9:._/-]{0,79}$/.test(b.referencia || '')) out.push('referencia');
+  if (!(b.orcamento_diario > 0) || !b.servico_principal || !b.localizacao) out.push('briefing');
+  if (!Array.isArray(p.grupos) || !p.grupos.length || p.grupos.length > 10 || !Array.isArray(p.negativas) || !p.checklist) out.push('plano');
+  (p.grupos || []).forEach((g) => {
+    if (!rel(g.url_final)) out.push('caminho_relativo: ' + g.nome);
+    if (g.palavras.length < 5 || g.palavras.length > 15 || g.palavras.some((w) => !w.includes(' ') || vistas.has(w))) out.push('palavras: ' + g.nome);
+    g.palavras.forEach((w) => vistas.add(w));
+    if (g.titulos.length < 3 || g.titulos.length > 15 || g.titulos.some((t) => t.length > 30 || GX.termoVetado(t)) || new Set(g.titulos.map((t) => t.toLowerCase())).size !== g.titulos.length) out.push('titulos: ' + g.nome);
+    if (g.descricoes.length < 2 || g.descricoes.length > 4 || g.descricoes.some((t) => t.length > 90 || GX.termoVetado(t))) out.push('descricoes: ' + g.nome);
+  });
+  const ex = p.extensoes || {};
+  (ex.sitelinks || []).forEach((s) => { if (!rel(s.url) || s.texto.length > 25 || s.desc1.length > 35 || s.desc2.length > 35 || !s.desc1 !== !s.desc2) out.push('sitelink: ' + s.texto); });
+  if ((ex.callouts || []).length > 10 || (ex.callouts || []).some((x) => x.length > 25) || (ex.nome_empresa || '').length > 25) out.push('extensoes');
+  return out;
+}
+function googlexFalso() {
+  const estado = { clientes: listaGx.slice(), pedidos: [], idem: new Map(), rascunhos: new Map(), proximo: 31, publicados: new Set(), siteFalha: '' };
+  const srv = http.createServer((req, res) => {
+    let bruto = '';
+    req.on('data', (d) => { bruto += d; });
+    req.on('end', () => {
+      const u = new URL(req.url, 'http://local'), rota = u.pathname.replace(/^\/api\/v1/, '');
+      const pedido = { metodo: req.method, rota, cliente: u.searchParams.get('cliente'), auth: req.headers.authorization || '', idem: req.headers['idempotency-key'] || '', bruto, corpo: null };
+      try { pedido.corpo = bruto ? JSON.parse(bruto) : null; } catch { /* corpo sem JSON */ }
+      estado.pedidos.push(pedido);
+      const responder = (st, j, h = {}) => { res.writeHead(st, Object.assign({ 'Content-Type': 'application/json' }, h)); res.end(JSON.stringify(j)); };
+      const erro = (st, code, error, detalhes = {}) => responder(st, { error, code, detalhes });
+      if (pedido.auth !== 'Bearer ' + CHAVE_GX) return erro(401, 'unauthorized', 'Chave inválida');
+      if (req.method === 'GET' && rota === '/clientes') return responder(200, { clientes: estado.clientes });
+      if (req.method !== 'POST') return erro(404, 'not_found', 'Rota não encontrada');
+      if (!pedido.idem) return erro(422, 'idempotency_key_obrigatoria', 'Envie o cabeçalho Idempotency-Key em toda escrita');
+      const hash = crypto.createHash('sha256').update(bruto).digest('hex'), ant = estado.idem.get(pedido.idem);
+      if (ant && ant.hash !== hash) return erro(409, 'conflict', 'Idempotency-Key já usada com outro corpo');
+      if (ant) return responder(200, ant.resposta, { 'Idempotent-Replayed': 'true' });
+      const guardar = (j) => { estado.idem.set(pedido.idem, { hash, resposta: j }); responder(200, j); };   // erro não é guardado (regra do GoogleX)
+      if (rota === '/rascunhos/montar') {
+        const b = pedido.corpo || {}, probl = problemasDoCorpo(b), cid = Number(pedido.cliente);
+        if ('logo' in b || 'imagens' in b) probl.push('logo e imagens com o site pendente são descartados (melhor nem mandar)');
+        if (probl.length) return erro(422, 'invalid', probl[0], { erros: probl });
+        if (!estado.clientes.some((x) => Number(x.id) === cid)) return erro(404, 'not_found', 'Cliente não encontrado');
+        const ch = cid + '|' + b.referencia;
+        if (estado.publicados.has(ch)) return erro(409, 'ja_publicado', 'O rascunho desta referência já foi publicado no Google Ads', { id: estado.rascunhos.get(ch) });
+        const existe = estado.rascunhos.get(ch), id = existe || estado.proximo++;
+        estado.rascunhos.set(ch, id);
+        return guardar({ ok: true, id, status: 'rascunho', site_pendente: true, referencia: b.referencia, atualizado: !!existe, url: 'https://googlex.win7.ai/admin/clientes/' + cid + '/campanhas/' + id,
+          erros: { lp: 'Site pendente: o link do site entra pela rota do site.' }, avisos: ['Site pendente: as páginas são caminhos relativos e a publicação fica travada até o link do site entrar.'], nome: 'rascunho de teste', pagina_lida: false });
+      }
+      const ms = rota.match(/^\/rascunhos\/(\d+)\/site$/);
+      if (ms) {
+        const site = String((pedido.corpo || {}).site || '');
+        // como na API-V1-ESCRITA do GoogleX: endereço inválido ou interno = 422 sem detalhes.site_pendente; publicado = 409
+        if (!/^https:\/\/\S+\/$/.test(site)) return erro(422, 'invalid', 'O link do site precisa começar com https://', { field: 'site' });
+        if (estado.siteFalha === 'publicado') return erro(409, 'ja_publicado', 'O rascunho já foi publicado');
+        if (estado.siteFalha === 'auditoria') return erro(422, 'auditoria_reprovada', 'O Auditor reprovou a campanha com o site', { site_pendente: true, reprovacoes: [{ regra: 'LP-01', detalhe: 'Página sem o telefone do anúncio' }] });
+        if (estado.siteFalha) return erro(422, 'site_nao_abre', 'Não consegui abrir o site: o rascunho continua com o site pendente.', { field: 'site', site_pendente: true });
+        return guardar({ ok: true, id: Number(ms[1]), status: 'pronto', site_pendente: false, site, era_pendente: true, url: 'https://googlex.win7.ai/admin/clientes/85/campanhas/' + ms[1], erros: {}, avisos: [], trocas: [] });
+      }
+      return erro(404, 'not_found', 'Rota não encontrada');
+    });
+  });
+  return new Promise((ok) => srv.listen(0, '127.0.0.1', () => ok({ srv, estado, api: 'http://127.0.0.1:' + srv.address().port + '/api/v1' })));
+}
+const gxf = await googlexFalso();
+const tmpGx = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-googlex-')), tmpCred = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-cred-'));
+fs.cpSync(EX, tmpGx, { recursive: true });
+for (const n of ['googlex.json', 'avisos-enviados.json', path.join('entregas-win7', 'avisos-enviados.json'), path.join('entregas-win7', 'avisos.json')]) fs.rmSync(path.join(tmpGx, n), { force: true });
+const credCom = path.join(tmpCred, 'com.env'), credSem = path.join(tmpCred, 'sem.env');
+fs.writeFileSync(credCom, 'CPANEL_HOST=exemplo\nGOOGLEX_API=' + gxf.api + '\nGOOGLEX_CHAVE=' + CHAVE_GX + '\n');
+fs.writeFileSync(credSem, 'GOOGLEX_API=' + gxf.api + '\n');
+const ROBO3 = path.join(M2, 'scripts', 'robo3.mjs'), arqGx = path.join(tmpGx, 'googlex.json');
+const lerGx = () => (fs.existsSync(arqGx) ? JSON.parse(ler(arqGx)) : null);
+const rodarGx = (cred, ...a) => new Promise((ok) => {
+  const p = spawn(process.execPath, [ROBO3, tmpGx, 'googlex', ...a], { env: Object.assign({}, process.env, { W7_CREDENCIAIS: cred }) });
+  let out = '';
+  p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
+  p.on('close', (status) => ok({ status, stdout: out }));
+});
+const montagens = () => gxf.estado.pedidos.filter((x) => x.rota === '/rascunhos/montar');
+const gs1 = await rodarGx(credCom, '--simular');
+check(gs1.status === 0 && /SIMULAÇÃO: nada enviado ao GoogleX/.test(gs1.stdout) && gxf.estado.pedidos.length === 0 && !lerGx() && fs.existsSync(path.join(tmpGx, 'entregas-win7', GX.ARQ_ENVIO)), 'googlex --simular monta o plano e não chama o GoogleX (nem grava googlex.json)');
+const gs2 = await rodarGx(credSem);
+check(gs2.status === 0 && /Sem GOOGLEX_CHAVE/.test(gs2.stdout) && gxf.estado.pedidos.length === 0 && !lerGx(), 'googlex sem GOOGLEX_CHAVE avisa e segue (sai 0), sem chamar nada e sem quebrar a entrega');
+const gs3 = await rodarGx(credCom), m1 = montagens(), g1 = lerGx() || {};
+check(gs3.status === 0 && gxf.estado.pedidos[0].rota === '/clientes' && m1.length === 1 && m1[0].auth === 'Bearer ' + CHAVE_GX && /^cerebro-[a-f0-9]{64}$/.test(m1[0].idem) && m1[0].cliente === '85' && m1[0].corpo.site_pendente === true &&
+  m1[0].corpo.plano.grupos.every((g) => /^\//.test(g.url_final)) && g1.cliente_id === 85 && g1.rascunho_id === 31 && g1.site_pendente === true && g1.referencia === 'cerebro:clinica-vertice-imagem:padrao' && GX.URL_SALA.test(g1.url) && !isNaN(Date.parse(g1.enviado_em)) &&
+  Object.keys(g1).join() === 'cliente_id,rascunho_id,url,site_pendente,referencia,enviado_em' && !gs3.stdout.includes(CHAVE_GX), 'googlex acha o cliente pelo nome, manda Bearer, Idempotency-Key, site_pendente e URLs relativas, e grava googlex.json { cliente_id, rascunho_id, url, site_pendente, referencia, enviado_em } sem mostrar a chave');
+const gs4 = await rodarGx(credCom), m2 = montagens(), g2 = lerGx() || {};
+check(gs4.status === 0 && gxf.estado.pedidos.filter((x) => x.rota === '/clientes').length === 1 && m2.length === 2 && m2[1].idem === m1[0].idem && m2[1].bruto === m1[0].bruto && g2.rascunho_id === g1.rascunho_id && g2.referencia === g1.referencia && /resposta guardada/.test(gs4.stdout),
+  'googlex duas vezes: o cliente do googlex.json, a mesma referência e a mesma Idempotency-Key; o GoogleX devolve o mesmo rascunho (sem duplicar)');
+const planoGx = JSON.parse(ler(path.join(tmpGx, 'plano.json')));
+planoGx.frases = planoGx.frases.concat(['Equipe atenciosa']);
+fs.writeFileSync(path.join(tmpGx, 'plano.json'), JSON.stringify(planoGx, null, 2));
+const gs5 = await rodarGx(credCom), m3 = montagens();
+check(gs5.status === 0 && m3.length === 3 && m3[2].idem !== m1[0].idem && m3[2].corpo.referencia === m1[0].corpo.referencia && (lerGx() || {}).rascunho_id === 31 && /rascunho 31 atualizado/.test(gs5.stdout), 'plano mudou: outra Idempotency-Key, a mesma referência e o MESMO rascunho atualizado no GoogleX');
+gxf.estado.publicados.add('85|cerebro:clinica-vertice-imagem:padrao');
+planoGx.frases.push('Recepção acolhedora'); fs.writeFileSync(path.join(tmpGx, 'plano.json'), JSON.stringify(planoGx, null, 2));
+const antesPub = ler(arqGx), gs6 = await rodarGx(credCom);
+gxf.estado.publicados.clear();
+check(gs6.status === 1 && /HTTP 409 ja_publicado/.test(gs6.stdout) && /já foi publicado no Google Ads/.test(gs6.stdout) && ler(arqGx) === antesPub, 'rascunho da referência já publicado: 409 ja_publicado, a etapa para e o googlex.json não muda');
+// o link do site (publicar --dominio): simular não chama; falha só avisa; sucesso tira o site pendente
+const invGx = inventario(tmpGx, X, O), cfgGx = GX.credenciaisGooglex({ W7_CREDENCIAIS: credCom }), sitePedidos = () => gxf.estado.pedidos.filter((x) => /\/site$/.test(x.rota));
+const logSite = [];
+const siteCalado = async (dominio, op) => { const orig = console.log; console.log = (...a) => logSite.push(a.join(' ')); try { return await GX.siteNoGooglex(invGx, dominio, Object.assign({ cfg: cfgGx }, op)); } finally { console.log = orig; } };
+const ss1 = await siteCalado('ressonanciarioverde.com.br', { simular: true });
+gxf.estado.siteFalha = 'nao_abre';
+const ss2 = await siteCalado('ressonanciarioverde.com.br');
+gxf.estado.siteFalha = 'auditoria';
+const ssAud = await siteCalado('ressonanciarioverde.com.br');
+const pendenteAinda = (lerGx() || {}).site_pendente === true && !ssAud.feito && logSite.some((l) => /HTTP 422 site_nao_abre/.test(l)) && logSite.some((l) => /HTTP 422 auditoria_reprovada: .*Página sem o telefone do anúncio/.test(l)) && logSite.filter((l) => /O rascunho continua com o site pendente: ponha o link na sala/.test(l)).length === 2;
+gxf.estado.siteFalha = '';
+const ss3 = await siteCalado('https://ressonanciarioverde.com.br/'), sp = sitePedidos(), g4 = lerGx() || {};
+check(ss1.simulado && !ss2.feito && pendenteAinda && ss3.feito && sp.length === 3 && sp.every((x) => x.rota === '/rascunhos/31/site' && x.auth === 'Bearer ' + CHAVE_GX && /^cerebro-[a-f0-9]{64}$/.test(x.idem) && x.cliente === '85' && x.corpo.site === 'https://ressonanciarioverde.com.br/') &&
+  g4.site_pendente === false && g4.site === 'https://ressonanciarioverde.com.br/' && cfgGx.chave === CHAVE_GX && !cfgGx.erro, 'publicar --dominio chama POST /rascunhos/{id}/site com o domínio (--simular não chama); site que não abre ou auditoria reprovada só avisa (com o motivo) e o rascunho continua pendente; sucesso grava site_pendente false');
+const nPed = gxf.estado.pedidos.length, gs7 = await rodarGx(credCom);
+check(gs7.status === 1 && /já tem o link do site/.test(gs7.stdout) && gxf.estado.pedidos.length === nPed, 'com o link do site já no rascunho, a etapa googlex não monta de novo (não volta para site pendente)');
+check(GX.credenciaisGooglex({ W7_CREDENCIAIS: credSem }).chave === '' && /formato/.test(GX.credenciaisGooglex({ W7_CREDENCIAIS: (fs.writeFileSync(path.join(tmpCred, 'ruim.env'), 'GOOGLEX_CHAVE=mx_curta\n'), path.join(tmpCred, 'ruim.env')) }).erro) &&
+  /https/.test(GX.credenciaisGooglex({ W7_CREDENCIAIS: (fs.writeFileSync(path.join(tmpCred, 'http.env'), 'GOOGLEX_API=http://googlex.exemplo/api/v1\nGOOGLEX_CHAVE=' + CHAVE_GX + '\n'), path.join(tmpCred, 'http.env')) }).erro), 'acesso ao GoogleX: chave fora do formato ou endereço sem https é recusado antes de qualquer chamada');
+// cliente: nenhum = aguardando_cliente; vários = para e lista; id gravado que o GoogleX recusa (404) = aguardando_cliente
+fs.rmSync(arqGx, { force: true });
+gxf.estado.clientes = [listaGx[1]];
+const gs8 = await rodarGx(credCom), g8 = lerGx() || {};
+gxf.estado.clientes = listaGx.concat([{ id: 87, nome: 'CLINICA VERTICE IMAGEM', contas: 0 }]);
+fs.rmSync(arqGx, { force: true });
+const gs9 = await rodarGx(credCom);
+gxf.estado.clientes = listaGx.slice();
+fs.writeFileSync(arqGx, JSON.stringify({ cliente_id: 99 }));
+const gs10 = await rodarGx(credCom), g10 = lerGx() || {};
+check(gs8.status === 0 && g8.status === 'aguardando_cliente' && !isNaN(Date.parse(g8.tentado_em)) && !g8.rascunho_id && /o robô não cria cliente/.test(gs8.stdout) &&
+  gs9.status === 1 && /Mais de um cliente/.test(gs9.stdout) && /id 85/.test(gs9.stdout) && /id 87/.test(gs9.stdout) && /cliente_id/.test(gs9.stdout) &&
+  gs10.status === 0 && g10.status === 'aguardando_cliente' && g10.cliente_id_recusado === 99 && montagens().some((x) => x.cliente === '99'), 'cliente fora do GoogleX: aguardando_cliente e segue (nunca cria); mais de um com o nome: para e lista; id que o GoogleX recusa (404): aguardando_cliente');
+gxf.srv.close();
+// etapa equipe com o rascunho pendente e com o cliente aguardando
+const saidaGx = path.join(tmpGx, 'entregas-win7');
+fs.mkdirSync(path.join(saidaGx, 'site'), { recursive: true });
+fs.writeFileSync(path.join(saidaGx, 'site', 'index.html'), '<!doctype html><title>teste</title>');
+for (const n of [ARQ.roteiros, ARQ.gmn]) fs.writeFileSync(path.join(saidaGx, n), '%PDF-1.4 teste');
+fs.writeFileSync(path.join(saidaGx, ARQ.csv), 'Campaign\n');
+fs.writeFileSync(path.join(saidaGx, 'previa.json'), JSON.stringify({ token: 'teste', url: 'https://previa.win7.ai/teste/' }));
+const equipeGx = (...a) => spawnSync(process.execPath, [ROBO3, tmpGx, 'equipe', ...a], { encoding: 'utf8', env: Object.assign({}, process.env, { W7_EQUIPE_AVISOS: path.join(RAIZ, 'docs', 'equipe-avisos.exemplo.json'), W7_MACMINI_HOST: 'host-invalido.exemplo' }) });
+const FRASE_PENDENTE = 'O site do cliente ainda não está no ar: o rascunho está com o site pendente e a publicação fica travada até o link entrar.';
+fs.writeFileSync(arqGx, JSON.stringify(Object.assign({}, g1, { site_pendente: true })));
+const eq1 = equipeGx('--simular');
+fs.writeFileSync(arqGx, JSON.stringify({ status: 'aguardando_cliente', tentado_em: '2026-12-11T12:00:00Z' }));
+const eq2 = equipeGx('--simular');
+fs.rmSync(path.join(saidaGx, ARQ.csv));
+const eq3 = equipeGx('--simular');
+check(eq1.status === 0 && /campanha → Pessoa da campanha \(texto\)/.test(eq1.stdout) && eq1.stdout.includes(FRASE_PENDENTE) && !/para enviar: .*04-google-ads-editor\.csv/.test(eq1.stdout) &&
+  eq2.status === 0 && /campanha → Pessoa da campanha \(arquivo\)/.test(eq2.stdout) && /aguardando_cliente/.test(eq2.stdout) && /para enviar: .*04-google-ads-editor\.csv/.test(eq2.stdout) && eq3.status === 1 && /Falta o CSV do Google Ads Editor/.test(eq3.stdout),
+  'equipe: rascunho com o site pendente vale (mensagem com a frase do contrato); cliente aguardando no GoogleX vai como CSV, com alerta; sem o CSV, recusa');
+const avPend = Q.montarAvisos(Object.assign({}, ctxAv, { googlex: Object.assign({}, ctxAv.googlex, { site_pendente: true }) })), avAg = Q.montarAvisos(Object.assign({}, ctxAv, { googlex: null, aguardando_cliente: true }));
+check(avPend.erros.length === 0 && avPend.avisos.avisos[0].mensagem.endsWith('\n' + FRASE_PENDENTE) && !Q.montarAvisos(ctxAv).avisos.avisos[0].mensagem.includes('site pendente') &&
+  avAg.avisos.avisos[0].tipo === 'arquivo' && avAg.avisos.avisos[0].caminho.endsWith(ARQ.csv) && avAg.alertas.some((a) => /aguardando_cliente/.test(a)) && avAg.avisos.avisos.map((a) => a.id).join() === 'campanha,gmn,voip,projeto-1,projeto-2' &&
+  /\(rascunho no GoogleX\)/.test(Q.montarAvisos(Object.assign({}, ctxAv, { googlex: Object.assign({}, ctxAv.googlex, { site_pendente: true }), equipe: eqRes })).avisos.avisos.pop().mensagem),
+  'avisos: com o site pendente a campanha leva a frase do contrato; cliente aguardando vai como CSV com alerta; foto, VoIP e resumo continuam iguais');
+fs.rmSync(tmpGx, { recursive: true, force: true });
+fs.rmSync(tmpCred, { recursive: true, force: true });
+
 // nenhum número real da equipe no repositório (só hashes aqui; os números vivem em .segredos/equipe-avisos.json)
 const NUMEROS_EQUIPE = new Set(['03a3ba401041451f', 'eeea7ce79946ded2', 'cd9eda5ec8036bf6', 'c11ca32991acd2c6']);
 const lsf = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: RAIZ, encoding: 'utf8' });
@@ -317,7 +523,7 @@ check(lsf.status === 0 && rastreados.length > 50 && comNumero.length === 0, `nen
 
 // ---------------------------------------------------------------- coerência agente x motor
 const agente = ler(path.join(RAIZ, 'agente', 'AGENTE-EXECUCAO-WIN7MED.md'));
-const chaves = ['w7-ficha', 'w7-plano', 'title', 'description', 'subtitulo', 'pontos', 'cta', 'texto_whatsapp', 'legenda_video', 'conv_titulo', 'dep_titulo', 'alt_poster', 'alt_logo', 'integracoes.json', 'previa.win7.ai', 'w7-gmn', 'gmn.json', 'googlex.json', 'avisos.json', 'avisos-enviados.json', 'equipe --simular', '--sem-googlex', '--reenviar', 'enviar_whatsapp', 'enviar_arquivo_whatsapp', 'montar_campanha', 'preparar_campanha', 'listar_clientes', 'Etapa 1, 2 e 3', ARQ.roteiros, ARQ.gmn, Q.UTM_GMN]
+const chaves = ['w7-ficha', 'w7-plano', 'title', 'description', 'subtitulo', 'pontos', 'cta', 'texto_whatsapp', 'legenda_video', 'conv_titulo', 'dep_titulo', 'alt_poster', 'alt_logo', 'integracoes.json', 'previa.win7.ai', 'w7-gmn', 'gmn.json', 'googlex.json', 'googlex --simular', 'aguardando_cliente', 'site_pendente', 'GOOGLEX_CHAVE', 'publicar --dominio', 'avisos.json', 'avisos-enviados.json', 'equipe --simular', '--sem-googlex', '--reenviar', 'enviar_whatsapp', 'enviar_arquivo_whatsapp', 'montar_campanha', 'preparar_campanha', 'listar_clientes', 'Etapa 1, 2 e 3', ARQ.roteiros, ARQ.gmn, Q.UTM_GMN]
   .concat(Q.BOTOES_GMN.map((b) => '`' + b + '`'))
   .concat(Object.keys(X.INTENCOES)).concat([...new Set(X.ROTEIRO_TIPOS)]);
 const faltam = chaves.filter((k) => !agente.includes('`' + k + '`') && !agente.includes(k));

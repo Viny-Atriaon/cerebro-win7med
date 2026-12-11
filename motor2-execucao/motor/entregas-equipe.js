@@ -265,6 +265,8 @@
   }
 
   // ---------------------------------------------------------------- avisos de fim de execução (WhatsApp pela Alice)
+  /** Frase do contrato do conector direto (ADR-017) para o rascunho que subiu antes de o site existir. */
+  var SITE_PENDENTE = 'O site do cliente ainda não está no ar: o rascunho está com o site pendente e a publicação fica travada até o link entrar.';
   /** Monta a lista exata do que o agente envia. Os números vêm da configuração local (.segredos), nunca do git. */
   function montarAvisos(ctx) {
     var f = ctx.ficha, c = f.cliente || {}, eq = ctx.equipe || {}, p = eq.pessoas || {};
@@ -286,8 +288,11 @@
     var avisos = [];
     if (ctx.googlex) {
       avisos.push({ id: 'campanha', para: camp, tipo: 'texto', mensagem: 'Oi, ' + camp.nome + '. A campanha de Google Ads do cliente ' + nome + ' está pronta no GoogleX como rascunho, para você revisar e subir.\n' +
-        'Rascunho: ' + texto(ctx.googlex.url) + '\nPrévia da página: ' + texto(ctx.previa) + '\nVerba do Mapa: ' + verba + '.' + (ctx.googlex.lp_provisoria ? '\nA URL final ainda é a da prévia: troque pelo domínio do cliente antes de publicar.' : '') });
+        'Rascunho: ' + texto(ctx.googlex.url) + '\nPrévia da página: ' + texto(ctx.previa) + '\nVerba do Mapa: ' + verba + '.' + (ctx.googlex.lp_provisoria ? '\nA URL final ainda é a da prévia: troque pelo domínio do cliente antes de publicar.' : '') +
+        // rascunho do conector direto com o site pendente (ADR-017): a frase do contrato, sem mudar
+        (ctx.googlex.site_pendente === true ? '\n' + SITE_PENDENTE : '') });
     } else {
+      if (ctx.aguardando_cliente) alertas.push('Cliente ainda não cadastrado no GoogleX (googlex.json aguardando_cliente): a campanha vai como CSV do Google Ads Editor. Cadastre o cliente no GoogleX e rode a etapa googlex de novo para subir o rascunho.');
       avisos.push({ id: 'campanha', para: camp, tipo: 'arquivo', caminho: ctx.pastaEnvio + '04-google-ads-editor.csv', legenda: camp.nome + ', a campanha de Google Ads do cliente ' + nome + ' está pronta para subir. O cliente ainda não está no GoogleX, então segue o CSV do Google Ads Editor (padrão e SKAG, pausadas). Prévia da página: ' + texto(ctx.previa) + '. Verba do Mapa: ' + verba + '.' });
     }
     avisos.push({ id: 'gmn', para: gmn, tipo: 'arquivo', caminho: ctx.pastaEnvio + '05-google-meu-negocio.pdf', legenda: gmn.nome + ', segue o plano do Google Meu Negócio do cliente ' + nome + ': pontos de melhoria, otimização pronta para colar e cronograma por etapas, para você executar.' });
@@ -331,6 +336,6 @@
 
   raiz.EquipeW7 = {
     VERSAO: VERSAO, CENAS: CENAS, GMN_SCHEMA: GMN_SCHEMA, LIMITES_GMN: LIMITES_GMN, BOTOES_GMN: BOTOES_GMN, UTM_GMN: UTM_GMN,
-    cenasDoRoteiro: cenasDoRoteiro, docRoteiros: docRoteiros, validarGmn: validarGmn, pontosDeMelhoria: pontosDeMelhoria, cronogramaGmn: cronogramaGmn, docGmn: docGmn, montarAvisos: montarAvisos
+    cenasDoRoteiro: cenasDoRoteiro, docRoteiros: docRoteiros, validarGmn: validarGmn, pontosDeMelhoria: pontosDeMelhoria, cronogramaGmn: cronogramaGmn, docGmn: docGmn, montarAvisos: montarAvisos, SITE_PENDENTE: SITE_PENDENTE
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
