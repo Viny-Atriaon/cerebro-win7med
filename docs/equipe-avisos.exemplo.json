@@ -1,5 +1,5 @@
 {
-  "_leia": "Modelo da configuração dos avisos do robô 3 (ADR-016). A real fica em .segredos/equipe-avisos.json, fora do git. Números com DDI e DDD, só dígitos. Os daqui são fictícios.",
+  "_leia": "Modelo da configuração dos avisos do robô 3 (ADR-016). A real fica em .segredos/equipe-avisos.json, fora do git. Números com DDI e DDD, só dígitos. Os daqui são fictícios. Campo opcional \"foto\" em cada pessoa: caminho da imagem (png, jpg ou webp) a partir da pasta da configuração, por exemplo \"equipe/nome.png\" em .segredos; só a própria pessoa recebe a foto, logo antes da primeira mensagem dela.",
   "numero_de_origem": "alice",
   "pedido_por": "Viny",
   "pessoas": {

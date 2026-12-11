@@ -382,6 +382,20 @@ export function conferirPacote(inv, args = []) {
 
 /** Quem faz o quê (ADR-016): a campanha nunca passa pelo Mac Mini. */
 export const PAPEIS = 'Campanha = GoogleX na HostGator (googlex.win7.ai, rascunho pelo conector do GoogleX); Mac Mini = só a cópia do pacote e os avisos da Alice no WhatsApp.';
+/** Fotos da equipe pedidas pelos avisos (`foto-<papel>`): caminho na configuração, relativo à pasta dela; só a própria pessoa recebe. */
+export function fotosDaEquipe(cfg, avisos) {
+  const erros = [], copias = [], pastaCfg = path.dirname(cfg.arquivo || '.'), pessoas = (cfg.config || {}).pessoas || {};
+  const porPapel = { campanha: pessoas.campanha, gmn: pessoas.gmn };
+  (Array.isArray(pessoas.projeto) ? pessoas.projeto : []).forEach((x, i) => { porPapel['projeto-' + (i + 1)] = x; });
+  for (const a of avisos.filter((x) => /^foto-/.test(x.id))) {
+    const quem = porPapel[a.id.slice(5)] || {}, local = path.resolve(pastaCfg, String(quem.foto || ''));
+    if (!quem.foto || !fs.existsSync(local) || !fs.statSync(local).isFile()) erros.push('Foto de ' + a.para.nome + ' não encontrada (' + (quem.foto || 'sem caminho') + ', a partir de ' + pastaCfg + ').');
+    else if (fs.statSync(local).size > 16 * 1024 * 1024) erros.push('Foto de ' + a.para.nome + ' acima de 16 MB.');
+    else copias.push([local, a.caminho]);
+  }
+  return { erros, copias };
+}
+
 function scpPara(host, arquivos, destino) {
   const r = spawnSync('scp', ['-q', ...arquivos, host + ':' + destino], { encoding: 'utf8', timeout: 180000 });
   if (r.status !== 0) throw new Error('scp para ' + destino + ' falhou: ' + (r.stderr || r.error || '').toString().split('\n').slice(-2).join(' '));
@@ -405,11 +419,14 @@ async function etapaEquipe(inv, X, Q, args) {
   (r.alertas || []).forEach((e) => console.log('⚠️  ' + e));
   const pacote = fs.readdirSync(inv.saida).filter((n) => /\.(pdf|csv)$/i.test(n) || n === '04-campanhas.json').map((n) => path.join(inv.saida, n));
   const envio = [path.join(inv.saida, ARQ.gmn)].concat(pac.semGooglex ? [path.join(inv.saida, ARQ.csv)] : []);
+  // fotos da equipe (ficam em .segredos, ao lado da configuração): cada uma vai renomeada para o caminho que o aviso usa
+  const fotos = fotosDaEquipe(cfg, r.avisos.avisos);
+  if (fotos.erros.length) { fotos.erros.forEach((e) => console.log('❌ ' + e)); process.exit(1); }
   const leiame = ['Entregas do Cérebro Win7 · robô 3', 'Cliente: ' + r.avisos.cliente, 'Gerado em: ' + new Date().toLocaleString('pt-BR'), 'Prévia da página: ' + pac.previa,
     'Campanha: ' + (pac.googlex ? 'rascunho no GoogleX, ' + pac.googlex.url : 'CSV do Google Ads Editor neste pacote (cliente ainda fora do GoogleX)'), '', 'Arquivos:'].concat(pacote.map((p) => '- ' + path.basename(p))).join('\n') + '\n';
   console.log('📦 pacote: ' + pacote.length + ' arquivo(s) para ' + pastaMac);
   console.log('📤 para enviar: ' + envio.map((p) => path.basename(p)).join(', ') + ' em ' + pastaEnvio);
-  r.avisos.avisos.forEach((a) => console.log('💬 ' + a.id + ' → ' + a.para.nome + ' (' + a.tipo + '): ' + (a.mensagem || a.legenda).replace(/\n/g, ' | ')));
+  r.avisos.avisos.forEach((a) => console.log('💬 ' + a.id + ' → ' + a.para.nome + ' (' + a.tipo + '): ' + ((a.mensagem || a.legenda || '').replace(/\n/g, ' | ') || path.basename(a.caminho))));
   console.log('ℹ️  ' + PAPEIS);
   if (simular) { console.log('SIMULAÇÃO: nada copiado e nada gravado.'); return; }
   const host = process.env.W7_MACMINI_HOST || 'macmini';
@@ -419,6 +436,7 @@ async function etapaEquipe(inv, X, Q, args) {
     if (mk.status !== 0) throw new Error('não criei as pastas no Mac Mini: ' + (mk.stderr || mk.error || '').toString().split('\n').slice(-2).join(' '));
     scpPara(host, pacote.concat([lm]), pastaMac);
     scpPara(host, envio, pastaEnvio);
+    fotos.copias.forEach(([local, remoto]) => scpPara(host, [local], remoto));
   } catch (e) { console.log('❌ ' + e.message); console.log('RESULTADO: pacote não chegou ao Mac Mini; avisos.json não foi gravado.'); process.exit(1); }
   gravar(path.join(inv.saida, 'avisos.json'), JSON.stringify(r.avisos, null, 2) + '\n');
   console.log('✅ pacote no Mac Mini (' + pastaMac + ') e ' + r.avisos.avisos.length + ' aviso(s) em ' + path.join(inv.saida, 'avisos.json'));

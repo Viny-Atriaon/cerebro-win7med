@@ -5,7 +5,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { carregar, conferirPacote, inventario, limparSobras, ARQ, GUIA, PAPEIS } from './robo3.mjs';
+import { carregar, conferirPacote, inventario, limparSobras, fotosDaEquipe, ARQ, GUIA, PAPEIS } from './robo3.mjs';
 
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = path.resolve(M2, '..');
@@ -254,6 +254,21 @@ check(/E-mail: não informado/.test(vo.mensagem) && /Telefone fixo: não informa
 const avSem = Q.montarAvisos(Object.assign({}, ctxAv, { googlex: null }));
 const eqRuim = clone(eqEx); eqRuim.pessoas.gmn.numero = '123';
 check(avSem.avisos.avisos[0].tipo === 'arquivo' && avSem.avisos.avisos[0].caminho.endsWith(ARQ.csv) && Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqRuim })).erros.some((e) => /Google Meu Negócio/.test(e)) && /GoogleX na HostGator/.test(PAPEIS) && /Mac Mini = só a cópia do pacote e os avisos da Alice/.test(PAPEIS), 'sem GoogleX a campanha segue como CSV do Editor; configuração sem número reprova; campanha é do GoogleX na HostGator, o Mac Mini só copia e avisa');
+
+// foto da própria pessoa (pedido do Viny, 11/12): só ela recebe, logo antes da primeira mensagem dela, sem legenda
+const eqFoto = clone(eqEx); eqFoto.pessoas.campanha.foto = 'equipe/campanha.png'; eqFoto.pessoas.gmn.foto = 'equipe/gmn.JPG';
+const avF = Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqFoto })), avsF = avF.avisos.avisos;
+const soDaPessoa = avsF.filter((a) => /^foto-/.test(a.id)).every((a) => { const prox = avsF[avsF.indexOf(a) + 1]; return prox && prox.para.numero === a.para.numero && a.legenda === '' && a.tipo === 'arquivo'; });
+check(avF.erros.length === 0 && avsF.map((a) => a.id).join() === 'foto-campanha,campanha,foto-gmn,gmn,voip,projeto-1,projeto-2' && soDaPessoa && avsF[0].caminho === ctxAv.pastaEnvio + 'foto-campanha.png' && avsF[2].caminho === ctxAv.pastaEnvio + 'foto-gmn.jpg' && avsF.every((a) => !('foto' in a.para)), 'foto da equipe: cada uma só para a própria pessoa, logo antes da primeira mensagem dela, sem legenda; quem não tem foto não recebe');
+const eqFotoRuim = clone(eqEx); eqFotoRuim.pessoas.campanha.foto = 'equipe/campanha.gif';
+const eqMesma = clone(eqFoto); eqMesma.pessoas.gmn.numero = eqMesma.pessoas.campanha.numero;
+const avMesma = Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqMesma })).avisos.avisos;
+check(Q.montarAvisos(Object.assign({}, ctxAv, { equipe: eqFotoRuim })).erros.some((e) => /png, jpg ou webp/.test(e)) && avMesma.filter((a) => /^foto-/.test(a.id)).length === 1, 'foto em formato que o WhatsApp não mostra reprova; a mesma pessoa em dois papéis recebe a foto uma vez só');
+const tmpFoto = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-fotos-'));
+fs.mkdirSync(path.join(tmpFoto, 'equipe')); fs.writeFileSync(path.join(tmpFoto, 'equipe', 'campanha.png'), 'png de teste');
+const fdE = fotosDaEquipe({ config: eqFoto, arquivo: path.join(tmpFoto, 'equipe-avisos.json') }, avsF);
+check(fdE.copias.length === 1 && fdE.copias[0][0] === path.join(tmpFoto, 'equipe', 'campanha.png') && fdE.copias[0][1] === avsF[0].caminho && fdE.erros.length === 1 && /Foto de Pessoa do Google Meu Negócio não encontrada/.test(fdE.erros[0]), 'fotos saem da pasta da configuração (fora do git) e foto que falta para a etapa antes de copiar');
+fs.rmSync(tmpFoto, { recursive: true, force: true });
 
 // sobras de rodadas anteriores não vão no pacote (o roteiro A4 por página foi junto no teste de 10/12)
 const tmpSob = fs.mkdtempSync(path.join(os.tmpdir(), 'w7-sobras-'));

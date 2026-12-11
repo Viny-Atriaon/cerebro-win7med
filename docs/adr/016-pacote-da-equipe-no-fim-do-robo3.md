@@ -100,3 +100,7 @@ O robô 3 terminava na página inteligente publicada na prévia, com um roteiro 
   - O que faltar sai "não informado", a mensagem pede para buscar com o cliente e a etapa `equipe` mostra um alerta antes de copiar.
 - **Onboarding:** os dados do cliente ganharam o campo "E-mail de contato do cliente" (`email`), logo depois do WhatsApp, com conferência de formato. Rascunho antigo ganha o campo novo na mesma posição.
 - **Entregas:** a etapa `entregas` apaga as sobras da rodada anterior (roteiro A4 por página, página que saiu do plano) antes de gerar tudo de novo. No teste de 10/12 o roteiro A4 antigo tinha ido junto no pacote do Mac Mini.
+
+## Adendo de 11/12/2026 · foto da própria pessoa (pedido do Viny)
+- Quem tem `foto` na configuração da equipe recebe a própria foto (item `foto-<papel>`, arquivo sem legenda) logo antes da primeira mensagem dela. Ninguém recebe a foto de outra pessoa; a mesma pessoa em dois papéis recebe uma vez.
+- As fotos ficam em `.segredos/equipe/` (fora do git, como os números); o caminho na configuração é relativo à pasta dela. Só png, jpg ou webp. Foto que falta para a etapa `equipe` antes de copiar; cada uma vai para o Mac Mini com o nome `foto-<papel>.<ext>`.

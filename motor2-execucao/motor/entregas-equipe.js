@@ -272,9 +272,16 @@
     var origem = texto(eq.numero_de_origem) || 'alice', quem = texto(eq.pedido_por) || 'Viny';
     var verba = ctx.verba && ctx.verba.mensal ? M.moeda(ctx.verba.mensal) + ' por mês (cerca de R$ ' + M.decimal(ctx.verba.diario, 2) + ' por dia)' : 'a definir';
     var erros = [], alertas = [];
-    function pessoa(x, rot) { x = x || {}; if (!texto(x.nome) || digitos(x.numero).length < 10) erros.push('Configuração da equipe sem ' + rot + ' (nome e número).'); return { nome: texto(x.nome), numero: digitos(x.numero) }; }
-    var camp = pessoa(p.campanha, 'quem sobe a campanha'), gmn = pessoa(p.gmn, 'quem cuida do Google Meu Negócio');
-    var proj = lista(p.projeto).map(function (x, i) { return pessoa(x, 'aviso do projeto ' + (i + 1)); });
+    var fotos = [];   // foto da própria pessoa (pedido do Viny, 11/12/2026): só ela recebe, logo antes da primeira mensagem dela
+    function pessoa(x, rot, papel) {
+      x = x || {}; if (!texto(x.nome) || digitos(x.numero).length < 10) erros.push('Configuração da equipe sem ' + rot + ' (nome e número).');
+      var r = { nome: texto(x.nome), numero: digitos(x.numero) }, foto = texto(x.foto), ext = (foto.match(/\.(png|jpe?g|webp)$/i) || [''])[0].toLowerCase();
+      if (foto && !ext) erros.push('Foto de ' + (r.nome || rot) + ' precisa ser png, jpg ou webp.');
+      else if (foto && !fotos.some(function (y) { return y.numero === r.numero; })) fotos.push({ numero: r.numero, papel: papel, ext: ext });
+      return r;
+    }
+    var camp = pessoa(p.campanha, 'quem sobe a campanha', 'campanha'), gmn = pessoa(p.gmn, 'quem cuida do Google Meu Negócio', 'gmn');
+    var proj = lista(p.projeto).map(function (x, i) { return pessoa(x, 'aviso do projeto ' + (i + 1), 'projeto-' + (i + 1)); });
     if (!proj.length) erros.push('Configuração da equipe sem ninguém para o aviso do projeto.');
     var avisos = [];
     if (ctx.googlex) {
@@ -295,7 +302,11 @@
       contato.map(function (x) { return x[0] + ': ' + (x[1] || 'não informado'); }).join('\n') + (faltam.length ? '\nO que está como não informado precisa ser pedido ao cliente.' : '') });
     if (faltam.length) alertas.push('Mensagem do VoIP sem ' + faltam.join(', ').toLowerCase() + ': confira a ficha antes de enviar.');
     proj.forEach(function (x, i) { avisos.push({ id: 'projeto-' + (i + 1), para: x, tipo: 'texto', mensagem: 'Oi, ' + x.nome + '. O ' + quem + ' pediu para informar que o projeto ' + nome + ' já está dividido entre a equipe e em fase final de conclusão.' }); });
-    avisos.forEach(function (a) { var t = a.mensagem || a.legenda; if (temTravessao(t) || /\p{Extended_Pictographic}/u.test(t)) erros.push('Aviso ' + a.id + ' com travessão ou emoji.'); if (a.legenda && a.legenda.length > 1024) erros.push('Aviso ' + a.id + ': legenda acima de 1024 caracteres.'); });
+    fotos.forEach(function (ft) {
+      var i = avisos.findIndex(function (a) { return a.para.numero === ft.numero; });
+      if (i >= 0) avisos.splice(i, 0, { id: 'foto-' + ft.papel, para: avisos[i].para, tipo: 'arquivo', caminho: ctx.pastaEnvio + 'foto-' + ft.papel + ft.ext, legenda: '' });
+    });
+    avisos.forEach(function (a) { var t = a.mensagem || a.legenda || ''; if (temTravessao(t) || /\p{Extended_Pictographic}/u.test(t)) erros.push('Aviso ' + a.id + ' com travessão ou emoji.'); if (a.legenda && a.legenda.length > 1024) erros.push('Aviso ' + a.id + ': legenda acima de 1024 caracteres.'); });
     return { erros: erros, alertas: alertas, avisos: { schema: 'w7-avisos', versao: 1, cliente: nome, slug: texto(c.slug), gerado_em: ctx.agora || new Date().toISOString(), numero_de_origem: origem, pasta_mac: ctx.pastaMac || '', avisos: avisos } };
   }
 

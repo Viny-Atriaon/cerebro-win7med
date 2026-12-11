@@ -4,6 +4,8 @@
 > **Repositório público** (ADR-009): este arquivo não leva nome de cliente, pasta de cliente, link com token, dado da equipe nem endereço do servidor. O estado de cada cliente real fica na pasta do cliente (fora do git, `LEIA-PRIMEIRO.md` ou `ESTADO.md` de lá) e nos projetos salvos do start.win7.ai. A história até 18/11/2026 (PR-001 a PR-022, com os clientes reais) está no repositório privado `Viny-Atriaon/cerebro-win7med-historico`.
 
 ## Último checkpoint
+- **Foto da própria pessoa nos avisos (11/12, adendo do ADR-016, pedido do Viny):** quem sobe a campanha e quem cuida do Google Meu Negócio recebem a própria foto (arte da equipe) logo antes da primeira mensagem; fotos em `.segredos/equipe/`, fora do git. Testado até a cópia para o Mac Mini, sem envio.
+- **Em avaliação: conector direto Cérebro → GoogleX** (rascunho subido assim que a campanha fica pronta, mesmo sem o site). Conselho de 5 agentes em 11/12: 5 votos "fazer com condições"; aguardando as decisões do Viny antes do plano.
 - **Dados do VoIP na mensagem do Google Meu Negócio (10/12, adendo do ADR-016, pedido do Viny):**
   - A Alice manda para quem cuida do Google Meu Negócio, logo depois do PDF, o e-mail de contato, o telefone fixo e o WhatsApp do cliente, só da ficha; o que faltar sai "não informado" e a etapa `equipe` alerta.
   - O onboarding ganhou o campo "E-mail de contato do cliente" (start publicado); rascunho antigo ganha o campo na mesma posição.
