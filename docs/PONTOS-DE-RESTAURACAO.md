@@ -383,3 +383,10 @@
 - **Arquivos:** `motor2-execucao/motor/entregas-equipe.js`, `teste-robo3.mjs`, agente do robô 3, `docs/equipe-avisos.exemplo.json`, ADR-016.
 - **Para voltar:** `git revert 0e3b095`.
 - **Estado verificado neste ponto:** `npm test`: Motor 1 ok, robô 3 com 106, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌.
+
+## PR-037 · 11/12/2026 · Conector direto Cérebro → GoogleX (ADR-017)
+- **Commit:** `e5190f8` (código, testes e agente) e `03c8939` (ADR-017 e documentos) · **Tipo:** novo
+- **O que entrou:** etapa `googlex` do robô 3: plano da campanha padrão montado por código, com URLs relativas e os limites do GoogleX conferidos antes de enviar (o que passa é cortado com aviso); cliente pelo `googlex.json` ou pelo nome (nenhum = `aguardando_cliente`, vários = para e lista); rascunho com o site pendente, referência `cerebro:<slug>:padrao` e Idempotency-Key estável; sem chave, avisa e segue. `publicar --dominio` põe o link do site no rascunho; a etapa `equipe` aceita rascunho pendente e `aguardando_cliente`. Passo 7 do agente pela etapa; MCP como plano B.
+- **Arquivos:** `motor2-execucao/scripts/googlex.mjs` (novo), `motor2-execucao/scripts/robo3.mjs`, `motor2-execucao/motor/entregas-equipe.js`, `teste-robo3.mjs` (GoogleX falso local), agente e skill do robô 3, ADR-017, `AGENTS.md`, `INSTALAR.md`, `ESTADO.md`.
+- **Para voltar:** `git revert 03c8939 e5190f8`.
+- **Estado verificado neste ponto:** `npm test`: Motor 1 ok, robô 3 com 125, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌. GoogleX real não chamado (sem a chave de escopo `rascunho`).
