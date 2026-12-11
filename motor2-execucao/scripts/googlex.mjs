@@ -369,14 +369,17 @@ export async function etapaGooglex(inv, ctx, args = []) {
   const rm = await chamarGooglex(cfg, 'POST', rota, { cliente: clienteId, corpo: json, chave: chaveIdempotencia(rota, clienteId, json) });
   if (rm.status === 404) { aguardarCliente(inv, nomes, clienteId); return 0; }
   const id = Number(rm.json.id);
-  if (rm.status !== 200 || !(Number.isInteger(id) && id > 0) || !URL_SALA.test(texto(rm.json.url))) {
+  if (rm.status !== 200 || !(Number.isInteger(id) && id > 0)) {
     console.log('❌ Rascunho não montado no GoogleX: ' + motivoGooglex(rm));
     if (codigoGooglex(rm) === 'ja_publicado') console.log('   O rascunho desta referência já foi publicado no Google Ads: ajustes agora são na campanha, pela tela do GoogleX.');
     if (codigoGooglex(rm) === 'em_andamento') console.log('   O rascunho desta referência está sendo publicado agora: espere alguns segundos e rode esta etapa de novo.');
     console.log('RESULTADO: googlex.json não mudou; sem rascunho, a campanha segue no CSV do Editor.');
     return 1;
   }
-  const reg = { cliente_id: clienteId, rascunho_id: id, url: texto(rm.json.url), site_pendente: rm.json.site_pendente !== false, referencia: texto(rm.json.referencia) || r.corpo.referencia, enviado_em: new Date().toISOString() };
+  // o link da sala vale se for do googlex.win7.ai ou do mesmo servidor da chave (GoogleX local de teste); fora disso, o rascunho existe mesmo assim
+  const origem = new URL(cfg.api).origin, u = texto(rm.json.url), urlSala = URL_SALA.test(u) || u.startsWith(origem + '/') ? u : '';
+  if (!urlSala) console.log('⚠️  O GoogleX não devolveu o link da sala deste rascunho: abra o rascunho ' + id + ' pela lista de campanhas do cliente.');
+  const reg = { cliente_id: clienteId, rascunho_id: id, url: urlSala, site_pendente: rm.json.site_pendente !== false, referencia: texto(rm.json.referencia) || r.corpo.referencia, enviado_em: new Date().toISOString() };
   gravar(inv.googlex, JSON.stringify(reg, null, 2) + '\n');
   (Array.isArray(rm.json.avisos) ? rm.json.avisos : []).forEach((a) => console.log('ℹ️  GoogleX: ' + texto(typeof a === 'object' ? a.detalhe || JSON.stringify(a) : a)));
   const pend = rm.json.erros && typeof rm.json.erros === 'object' ? Object.values(rm.json.erros) : [];
@@ -396,7 +399,7 @@ export async function siteNoGooglex(inv, dominio, opcoes = {}) {
   try { g = lerJson(inv.googlex); } catch { console.log('⚠️  googlex.json ilegível: o link do site não foi para o GoogleX.'); return { feito: false, motivo: 'googlex.json ilegível' }; }
   const id = Number(g.rascunho_id);
   if (!(Number.isInteger(id) && id > 0) || g.site_pendente !== true) return { feito: false, motivo: 'sem rascunho com o site pendente' };
-  const site = 'https://' + String(dominio || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '') + '/';
+  const d = String(dominio || '').trim().replace(/\/+$/, ''), site = (/^https?:\/\//i.test(d) ? d : 'https://' + d) + '/';   // domínio puro vira https; com esquema escrito, fica como veio
   const rota = '/rascunhos/' + id + '/site', naSala = '   O rascunho continua com o site pendente: ponha o link na sala do rascunho (' + texto(g.url) + ').';
   if (opcoes.simular) { console.log('SIMULAÇÃO: com o site no ar, o rascunho ' + id + ' do GoogleX receberia o link ' + site + ' (POST ' + rota + ').'); return { feito: false, simulado: true }; }
   const cfg = opcoes.cfg || credenciaisGooglex();
