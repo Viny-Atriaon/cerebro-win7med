@@ -390,3 +390,10 @@
 - **Arquivos:** `motor2-execucao/scripts/googlex.mjs` (novo), `motor2-execucao/scripts/robo3.mjs`, `motor2-execucao/motor/entregas-equipe.js`, `teste-robo3.mjs` (GoogleX falso local), agente e skill do robô 3, ADR-017, `AGENTS.md`, `INSTALAR.md`, `ESTADO.md`.
 - **Para voltar:** `git revert 03c8939 e5190f8`.
 - **Estado verificado neste ponto:** `npm test`: Motor 1 ok, robô 3 com 125, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌. GoogleX real não chamado (sem a chave de escopo `rascunho`).
+
+## PR-038 · 14/12/2026 · Equipe fixa e configuração no Mac Mini (ADR-016)
+- **Commit:** `d92bf05` · **Tipo:** ajuste
+- **O que entrou:** etapa `robo3.mjs conexao` (primeira do comando inicial): confere o SSH do Mac Mini e copia a configuração oficial de `/Users/Shared/cerebro-config/` (equipe fixa, fotos, `credenciais.env`) para `.segredos`, mostrando só nomes da equipe e quais chaves existem; sem conexão, diz o que configurar. A etapa `equipe` busca a configuração no Mac Mini quando falta a local. Agente e skill: a equipe é fixa para todos os clientes, nunca perguntar quem são os responsáveis nem avisar outros contatos.
+- **Arquivos:** `motor2-execucao/scripts/robo3.mjs`, `teste-robo3.mjs`, `motor1-diagnostico/onboarding/onboarding.js` (comando inicial), agente e skill do robô 3, ADR-016, `INSTALAR.md`, `ESTADO.md`.
+- **Para voltar:** `git revert d92bf05` e publicar o start.
+- **Estado verificado neste ponto:** `npm test`: robô 3 com 127, API com 164 checagens; `audit.sh`: 24 ✅ e 0 ❌. `conexao` provada neste PC (credenciais idênticas) e o caminho sem conexão provado com host inexistente.
