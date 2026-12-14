@@ -14,6 +14,7 @@ A conversa começa com o comando inicial do botão "Copiar comando inicial" (pá
 O Viny passa o caminho de uma pasta local do cliente (nunca Google Drive). Se ele não passou, peça o caminho. **Qualquer formato serve:** o comando reconhece pelo conteúdo o diagnóstico, o mapeamento da reunião e a transcrição, em JSON, HTML, PDF, DOCX, TXT ou MD, com qualquer nome. HTML do diagnóstico e do mapeamento traz os dados embutidos; PDF e os demais viram texto em `entregas-win7/_contexto/` para você ler e completar a ficha. Precisa de: o diagnóstico ou o mapeamento (ao menos um) e a transcrição. Logo, vídeos, `convenios/` e `integracoes.json` são opcionais. Nunca diga ao Viny que só aceita JSON.
 
 ## Passo a passo (pare em cada ponto de controle)
+0. `node motor2-execucao/scripts/robo3.mjs conexao` antes de pedir a pasta: confere o Mac Mini e traz a configuração oficial (equipe fixa, fotos, credenciais) para `.segredos`. Mostre o resultado. Sem conexão, avise o Viny; sem ela não rode `googlex`, `equipe` nem `publicar --dominio`.
 1. `node motor2-execucao/scripts/robo3.mjs "<pasta>" ler` e mostre ao Viny a lista de páginas (serviço, cidade, cliente) e o que falta na pasta.
 2. Leia a transcrição inteira (`<pasta>/entregas-win7/_transcricao.txt`) e o `ficha-rascunho.json`. Complete a ficha seguindo a seção 4 do agente; cada fato tirado da reunião leva a fala copiada literalmente. Salve como `<pasta>/ficha.json`.
 3. `node motor2-execucao/scripts/robo3.mjs "<pasta>" ficha`. Corrija até zero erros. Envie ao Viny (SendUserFile) `entregas-win7/01-ficha-do-cliente.pdf` e mostre a mensagem de `01-checklist-whatsapp.txt`. **Ponto de controle 1: espere o ok da ficha.**
@@ -30,6 +31,7 @@ O Viny passa o caminho de uma pasta local do cliente (nunca Google Drive). Se el
 ## Nunca
 - Inventar fato, número, convênio, depoimento ou selo; escrever HTML à mão; publicar campanha na conta do Google Ads (no GoogleX só o rascunho; `publicar_campanha` nunca); criar cliente no GoogleX; subir a SKAG para o GoogleX (ela fica no CSV); subir campanha pelo Mac Mini.
 - Reenviar os avisos da equipe sem pedido do Viny (`--reenviar`) ou mudar o texto deles.
+- Perguntar quem são os responsáveis, pedir outros contatos ou avisar alguém fora da equipe fixa de `.segredos/equipe-avisos.json` (a mesma para todos os clientes; sem ela na máquina, a etapa `equipe` busca a cópia oficial no Mac Mini, `/Users/Shared/cerebro-equipe/`; se não vier, avise o Viny).
 - Usar a mesma página para segmentos diferentes, foto sem fonte ou logo de marca sem prova.
 - Ir ao domínio sem o RT confirmado (saúde) ou sem o ok do Viny na prévia.
 - Commitar a pasta do cliente ou `entregas-win7/`.

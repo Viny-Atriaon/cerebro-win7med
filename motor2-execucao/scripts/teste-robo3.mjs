@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { carregar, conferirPacote, inventario, limparSobras, fotosDaEquipe, ARQ, GUIA, PAPEIS } from './robo3.mjs';
+import { carregar, conferirPacote, inventario, limparSobras, fotosDaEquipe, configEquipe, EQUIPE_MAC, ARQ, GUIA, PAPEIS } from './robo3.mjs';
 import * as GX from './googlex.mjs';
 
 const M2 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -120,7 +120,7 @@ check(fs.statSync(path.join(RAIZ, 'servidor', 'win7-form.js')).size === 14362, '
 
 // ---------------------------------------------------------------- ativação (como a do robô 1)
 const atv = O.ativacaoRobo3();
-check(/^A partir de agora você é o Robô 3/.test(atv) && atv.includes(O.REPO_CEREBRO) && atv.includes('robo3/SKILL.md') && /pedindo o endereço da pasta do cliente/.test(atv) && atv.split('\n').length === 4 && !/[–—]/.test(atv), 'comando inicial do robô 3: curto, com o repositório, e pede a pasta do cliente');
+check(/^A partir de agora você é o Robô 3/.test(atv) && atv.includes(O.REPO_CEREBRO) && atv.includes('robo3/SKILL.md') && /robo3\.mjs conexao/.test(atv) && /peça o endereço da pasta do cliente/.test(atv) && atv.split('\n').length === 5 && !/[–—]/.test(atv), 'comando inicial do robô 3: curto, com o repositório, confere o Mac Mini e pede a pasta do cliente');
 const { montarPaginaRobo3 } = await import('../../scripts/build.mjs');
 const pagR3 = await montarPaginaRobo3();
 check(/id="copiar">Copiar comando inicial</.test(pagR3) && pagR3.includes('A partir de agora você é o Robô 3') && /noindex/.test(pagR3) && !/\{\{/.test(pagR3), 'página do robô 3 com o botão "Copiar comando inicial" (como o Gerador do robô 1)');
@@ -242,6 +242,11 @@ check(crono.map((e) => e.etapa).join() === 'Etapa 1,Etapa 2,Etapa 3' && /Etapa 1
 const pm = Q.pontosDeMelhoria(diag, 'saude');
 check(pm.itens.length === 10 && pm.meta_5_estrelas === 113 && htmlGmn.includes('utm_source=google&amp;utm_medium=organic&amp;utm_campaign=gmn') && htmlGmn.includes('https://wa.me/5564999990000') && htmlGmn.includes(escH(gmn.descricao)) && gmn.publicacoes.every((x) => htmlGmn.includes(escH(x.texto))) && htmlGmn.includes(ficha.fatos.horario.valor) && !/[–—]/.test(htmlGmn), 'plano do GMN: os 10 critérios do diagnóstico, 113 avaliações para 4,5 (conta em código), site com UTM, WhatsApp, horário da ficha e os textos prontos');
 
+// equipe fixa (14/12): sem configuração, o erro manda não perguntar quem recebe e avisar o Viny; cópia oficial no Mac Mini
+{ const antes = process.env.W7_EQUIPE_AVISOS; process.env.W7_EQUIPE_AVISOS = path.join(os.tmpdir(), 'nao-existe-equipe-' + process.pid + '.json');
+  const ce = configEquipe(); if (antes === undefined) delete process.env.W7_EQUIPE_AVISOS; else process.env.W7_EQUIPE_AVISOS = antes;
+  check(/não pergunte a ninguém quem recebe/.test(ce.erro || '') && /avise o Viny/.test(ce.erro) && EQUIPE_MAC === '/Users/Shared/cerebro-config/', 'equipe fixa: sem configuração o robô para, não pergunta quem recebe e aponta a cópia do Mac Mini'); }
+check(/robo3\.mjs conexao/.test(ler(path.join(RAIZ, 'motor1-diagnostico', 'onboarding', 'onboarding.js'))) && /robo3\.mjs conexao/.test(ler(path.join(RAIZ, '.claude', 'skills', 'robo3', 'SKILL.md'))), 'comando inicial e skill do robô 3 começam pela conexão com o Mac Mini');
 // avisos da equipe: números só na configuração local; no git só o exemplo fictício
 const eqEx = JSON.parse(ler(path.join(RAIZ, 'docs', 'equipe-avisos.exemplo.json')));
 const campEx = X.campanhas(plano, ficha);

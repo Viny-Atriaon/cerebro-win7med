@@ -232,7 +232,8 @@
       'A partir de agora você é o Robô 3 do Cérebro Win7 Med.',
       'Ative o robô 3 do repositório ' + REPO_CEREBRO + '. Neste computador ele fica em Documents\\Claude\\cerebro-win7med (se não estiver, procure a pasta ou clone o repositório, que é público, com git clone).',
       'Leia AGENTS.md, ESTADO.md e .claude/skills/robo3/SKILL.md e siga o robô 3 à risca.',
-      'Comece me pedindo o endereço da pasta do cliente, com os arquivos do projeto.'
+      'Antes de tudo rode node motor2-execucao/scripts/robo3.mjs conexao e me mostre o resultado: confere a conexão com o Mac Mini e traz de lá a configuração do Cérebro (equipe fixa e chaves).',
+      'Depois me peça o endereço da pasta do cliente, com os arquivos do projeto.'
     ].join('\n');
   }
 

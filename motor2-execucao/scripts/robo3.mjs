@@ -352,10 +352,20 @@ async function etapaPublicar(inv, L, args) {
 function texto(x) { return x === undefined || x === null ? '' : String(x).trim(); }
 
 // ---------------------------------------------------------------- pacote da equipe (ADR-016)
-/** Números da equipe: só na configuração local (.segredos, fora do git). W7_EQUIPE_AVISOS troca o arquivo (testes usam o exemplo). */
+/** Cópia oficial da configuração do Cérebro no Mac Mini (fora do git): equipe fixa, fotos e credenciais.env. Quem roda o robô em outra máquina
+ *  com a mesma conta recebe tudo pela etapa `conexao`, sem perguntar nada a ninguém. */
+export const EQUIPE_MAC = '/Users/Shared/cerebro-config/';
+/** Números da equipe: só na configuração local (.segredos, fora do git). W7_EQUIPE_AVISOS troca o arquivo (testes usam o exemplo).
+ *  Sem a local, busca a cópia oficial do Mac Mini (EQUIPE_MAC) e grava em .segredos. A equipe é fixa: nunca se pergunta quem recebe. */
 export function configEquipe() {
   const arq = process.env.W7_EQUIPE_AVISOS || path.join(RAIZ, '.segredos', 'equipe-avisos.json');
-  if (!fs.existsSync(arq)) return { erro: 'Falta a configuração da equipe (' + arq + '). Modelo em docs/equipe-avisos.exemplo.json.' };
+  if (!fs.existsSync(arq) && !process.env.W7_EQUIPE_AVISOS) {
+    const host = process.env.W7_MACMINI_HOST || 'macmini';
+    fs.mkdirSync(path.dirname(arq), { recursive: true });
+    const r = spawnSync('scp', ['-q', '-r', host + ':' + EQUIPE_MAC + 'equipe-avisos.json', host + ':' + EQUIPE_MAC + 'equipe', path.dirname(arq) + '/'], { encoding: 'utf8', timeout: 120000 });
+    if (r.status === 0 && fs.existsSync(arq)) console.log('ℹ️  Equipe fixa copiada do Mac Mini (' + EQUIPE_MAC + ') para ' + path.dirname(arq) + '.');
+  }
+  if (!fs.existsSync(arq)) return { erro: 'Falta a configuração da equipe (' + arq + ') e a cópia oficial do Mac Mini (' + EQUIPE_MAC + ') não veio. A equipe é fixa: não pergunte a ninguém quem recebe; avise o Viny. Modelo em docs/equipe-avisos.exemplo.json.' };
   try { return { config: lerJson(arq), arquivo: arq }; } catch (e) { return { erro: 'Configuração da equipe ilegível: ' + e.message }; }
 }
 
@@ -467,10 +477,46 @@ function acharPastaDoCliente(pedida) {
   return '';
 }
 
+/** Etapa `conexao` (14/12, pedido do Viny): primeira coisa do robô 3 em qualquer máquina. Confere o Mac Mini pelo SSH e traz a configuração
+ *  oficial (equipe fixa, fotos e credenciais.env) para .segredos. Nada de segredo é impresso: só nomes da equipe e quais chaves existem. */
+export function etapaConexao(opcoes = {}) {
+  const host = process.env.W7_MACMINI_HOST || 'macmini', seg = path.join(RAIZ, '.segredos');
+  const ssh = (cmd) => spawnSync('ssh', ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=25', host, cmd], { encoding: 'utf8', timeout: 90000 });
+  console.log('🔌 Conferindo o Mac Mini (' + host + ')...');
+  const r = ssh('echo conectado; ls ' + EQUIPE_MAC);
+  if (r.status !== 0 || !/conectado/.test(r.stdout || '')) {
+    const chave = ['id_ed25519.pub', 'id_rsa.pub'].map((n) => path.join(os.homedir(), '.ssh', n)).find((f) => fs.existsSync(f));
+    const cf = spawnSync('cloudflared', ['--version'], { encoding: 'utf8' }).status === 0;
+    console.log('❌ Mac Mini sem conexão nesta máquina: ' + ((r.stderr || r.error || '').toString().trim().split('\n').slice(-1)[0] || 'sem resposta'));
+    console.log('   Configuração de uma vez só (avise o Viny; o agente não instala acesso por conta própria):');
+    console.log('   1. cloudflared ' + (cf ? 'instalado ✅' : 'NÃO instalado: instale o cloudflared'));
+    console.log('   2. ~/.ssh/config com o Host "' + host + '" igual ao da máquina do Viny (User, HostName e ProxyCommand do cloudflared)');
+    console.log('   3. ' + (chave ? 'chave pública desta máquina: ' + chave + ' (o Viny autoriza no Mac Mini)' : 'sem chave SSH: rode ssh-keygen -t ed25519 e mande a .pub ao Viny'));
+    console.log('RESULTADO: robô 3 sem o Mac Mini; não siga para a etapa equipe nem para o domínio até a conexão voltar.');
+    return 1;
+  }
+  const faltam = ['equipe-avisos.json', 'credenciais.env', 'equipe'].filter((n) => !new RegExp('^' + n + '$', 'm').test(r.stdout));
+  if (faltam.length) { console.log('❌ Mac Mini conectado, mas falta na configuração oficial (' + EQUIPE_MAC + '): ' + faltam.join(', ') + '. Avise o Viny.'); return 1; }
+  if (opcoes.simular) { console.log('✅ Mac Mini conectado; --simular: nada copiado.'); return 0; }
+  fs.mkdirSync(seg, { recursive: true });
+  const c = spawnSync('scp', ['-q', '-r', host + ':' + EQUIPE_MAC + 'equipe-avisos.json', host + ':' + EQUIPE_MAC + 'credenciais.env', host + ':' + EQUIPE_MAC + 'equipe', seg + '/'], { encoding: 'utf8', timeout: 180000 });
+  if (c.status !== 0) { console.log('❌ Mac Mini conectado, mas a cópia falhou: ' + (c.stderr || '').trim().split('\n').slice(-1)[0]); return 1; }
+  const cfg = lerJson(path.join(seg, 'equipe-avisos.json')), ps = cfg.pessoas || {};
+  const nomes = (x) => (Array.isArray(x) ? x : x ? [x] : []).map((y) => y.nome).join(' e ') || 'ninguém';
+  const chaves = new Set(fs.readFileSync(path.join(seg, 'credenciais.env'), 'utf8').split(/\r?\n/).map((l) => (l.match(/^\s*([A-Z_]+)\s*=\s*\S/) || [])[1]).filter(Boolean));
+  const tem = (...k) => (k.every((x) => chaves.has(x)) ? '✅' : '❌ falta');
+  console.log('✅ Mac Mini conectado. Configuração oficial copiada para .segredos (fora do git):');
+  console.log('   Equipe fixa: campanha ' + nomes(ps.campanha) + ' · Google Meu Negócio e VoIP ' + nomes(ps.gmn) + ' · aviso de projeto ' + nomes(ps.projeto) + ' · resumo ' + nomes(ps.resumo));
+  console.log('   GoogleX ' + tem('GOOGLEX_API', 'GOOGLEX_CHAVE') + ' · cPanel ' + tem('CPANEL_HOST', 'CPANEL_USER', 'CPANEL_TOKEN') + ' · Cloudflare ' + tem('CLOUDFLARE_TOKEN'));
+  console.log('RESULTADO: robô 3 pronto nesta máquina. A equipe é fixa: ninguém é perguntado sobre quem recebe.');
+  return 0;
+}
+
 async function principal() {
   let [pasta, etapa] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  if (pasta === 'conexao') process.exit(etapaConexao({ simular: process.argv.includes('--simular') }));
   if (pasta && !fs.existsSync(pasta)) { const achada = acharPastaDoCliente(pasta); if (achada) { console.log('📁 pasta do cliente encontrada: ' + path.relative(RAIZ, achada)); pasta = achada; } }
-  if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar|googlex|equipe [--previa | --dominio x | --simular | --reenviar | --sem-googlex]'); process.exit(2); }
+  if (!pasta || !etapa || !fs.existsSync(pasta)) { console.log('Uso: node motor2-execucao/scripts/robo3.mjs conexao  (primeiro, em qualquer máquina)\n     node motor2-execucao/scripts/robo3.mjs <pasta-do-cliente> ler|ficha|entregas|publicar|googlex|equipe [--previa | --dominio x | --simular | --reenviar | --sem-googlex]'); process.exit(2); }
   const { L, O, X, E, Q } = await carregar();
   const inv = inventario(path.resolve(pasta), X, O);
   if (etapa === 'ler') return etapaLer(inv, X, O, L);

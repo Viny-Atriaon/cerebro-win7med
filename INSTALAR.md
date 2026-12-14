@@ -36,7 +36,13 @@ npm test
 ```
 
 ## 3. Acesso ao servidor da Win7 e à Cloudflare
-Só para quem publica. Crie a pasta `.segredos` na raiz do projeto e coloque nela o arquivo `credenciais.env`, que o Viny passa por fora (nunca por e-mail aberto, nunca no git). Chaves esperadas, sem os valores:
+**Jeito padrão (14/12): pelo Mac Mini.** A configuração oficial (equipe fixa, fotos e `credenciais.env`) fica no Mac Mini, em `/Users/Shared/cerebro-config/`. Com o SSH do Mac Mini configurado nesta máquina (Host `macmini` no `~/.ssh/config`, cloudflared instalado e a chave pública autorizada pelo Viny), rode:
+```bash
+node motor2-execucao/scripts/robo3.mjs conexao
+```
+Ela copia tudo para `.segredos` e mostra a equipe e quais chaves existem (nenhum valor). O robô 3 roda essa etapa sozinho no começo. Mudou a equipe ou uma chave? Mude no Mac Mini.
+
+**Sem o Mac Mini (só para quem publica):** Crie a pasta `.segredos` na raiz do projeto e coloque nela o arquivo `credenciais.env`, que o Viny passa por fora (nunca por e-mail aberto, nunca no git). Chaves esperadas, sem os valores:
 ```
 CPANEL_HOST=
 CPANEL_USER=
